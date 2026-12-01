@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC Intelligence Scanner</title>
+<style>
+:root{color-scheme:dark;--bg:#101722;--panel:#192433;--line:#2b394b;--muted:#9aabc0;--green:#28c58b;--red:#f05b70;--yellow:#f2c14e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef4fb;font:15px system-ui,Arial,sans-serif}
+header{padding:20px 16px 12px;background:#131e2b;border-bottom:1px solid var(--line)}
+h1{font-size:21px;margin:0 0 5px} .sub{color:var(--muted);font-size:12px}
+main{max-width:900px;margin:auto;padding:14px;display:grid;gap:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.top{justify-content:space-between}
+input,button{background:#243347;color:#fff;border:1px solid #3a4c63;border-radius:9px;padding:10px;font-size:14px}
+button{background:#147d61;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{background:#121d2a;border-radius:10px;padding:12px;min-height:88px}
+.label{color:var(--muted);font-size:12px}.value{font-size:21px;font-weight:750;margin-top:7px;overflow-wrap:anywhere}
+.small{font-size:12px;color:var(--muted);margin-top:5px}.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}
+h2{font-size:15px;margin:0 0 12px}.score{font-size:34px;font-weight:800}.bar{height:9px;background:#344254;border-radius:20px;overflow:hidden;margin-top:8px}.bar span{display:block;height:100%;background:var(--green);width:50%}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:8px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:650}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.status{font-size:12px;color:var(--yellow)}
+#liq{max-height:210px;overflow:auto}.liqrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max-width:900px;margin:auto}
+@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div class="row top"><div><h1>BTC Intelligence Scanner</h1><div class="sub">Spot + Futures order flow · Positioning · Liquidation tape</div></div><div class="status" id="conn">Connecting…</div></div></header>
+<main>
+<section class="panel">
+ <div class="row top"><div><div class="label">Market</div><div style="font-size:23px;font-weight:800" id="symbolTitle">BTCUSDT</div></div><div class="row"><input id="symbol" value="BTCUSDT" aria-label="Symbol" style="width:112px"><button id="refresh">Refresh</button></div></div>
+ <div class="small" id="updated">Waiting for data…</div>
+</section>
+<section class="panel">
+ <h2>Market Intelligence Score <span class="small">(experimental, not a trade signal)</span></h2>
+ <div class="row top"><div><div class="score" id="score">--/100</div><div id="bias" class="yellow">Waiting for data</div></div><div style="text-align:right"><div class="label">Price</div><div class="value" id="price">--</div><div class="small" id="change">--</div></div></div>
+ <div class="bar"><span id="scorebar"></span></div><div class="note" id="reason" style="margin-top:10px">Score will appear after data loads.</div>
+</section>
+<section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
+ <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
+ <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
+</div></section>
+<section class="panel"><h2>Futures CVD · Binance USDⓈ-M</h2><div class="grid">
+ <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Loading</div></div>
+ <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Loading</div></div>
+</div></section>
+<section class="panel"><h2>Open Interest Change</h2><div class="grid">
+ <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
+ <div class="metric"><div class="label">4H change</div><div class="value" id="oi4">--</div><div class="small" id="oi4n">Loading</div></div>
+</div></section>
+<section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
+<section class="panel"><h2>Liquidation Clusters · Observed Binance liquidations</h2><div class="note">This is a live tape of actual forced orders grouped by execution price. It is NOT a predictive liquidation heatmap or a map of positions waiting to be liquidated.</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
+<section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
+</main>
+<footer>Public Binance market endpoints only; no Binance login, API key, order placement or account access. CVD here is an estimate from candle taker-buy quote volume: 2 × taker-buy quote volume − total quote volume. Data may be delayed, incomplete or unavailable due to network/API restrictions. Liquidation stream reports only observed events; Binance does not provide a public predictive liquidation heatmap endpoint. Not financial advice.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>{if(!Number.isFinite(n))return '--';let a=Math.abs(n);return (n<0?'-':'')+(a>=1e9?'$'+(a/1e9).toFixed(2)+'B':a>=1e6?'$'+(a/1e6).toFixed(2)+'M':a>=1e3?'$'+(a/1e3).toFixed(2)+'K':'$'+a.toFixed(2))};
+const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
+const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
+let socket=null, liqs=[], lastData={};
+async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status+' '+url);return r.json()}
+function cvd(klines, count){let arr=klines.slice(-count);return arr.reduce((s,k)=>s+(2*Number(k[10])-Number(k[7])),0)}
+async function load(){
+ const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g. BTCUSDT');return}
+ $('symbolTitle').textContent=sym;$('conn').textContent='Updating…';$('refresh').disabled=true;
+ try{
+  const [sp,fu,oi1,oi4,prem,tick]=await Promise.all([
+   get(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1m&limit=240`),
+   get(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=1m&limit=240`),
+   get(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${sym}&period=1h&limit=5`),
+   get(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${sym}&period=4h&limit=5`),
+   get(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`),
+   get(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${sym}`)
+  ]);
+  const s1=cvd(sp,60),s4=cvd(sp,240),f1=cvd(fu,60),f4=cvd(fu,240);
+  const oiChange=a=>a.length>1?(Number(a[a.length-1].sumOpenInterestValue)/Number(a[a.length-2].sumOpenInterestValue)-1)*100:NaN;
+  const o1=oiChange(oi1),o4=oiChange(oi4),fund=Number(prem.lastFundingRate)*100,price=Number(tick.lastPrice);
+  const metrics=[['spot1',s1],['spot4',s4],['fut1',f1],['fut4',f4]];
+  for(const [id,n] of metrics){$(id).textContent=fmt(n);color($(id),n);$(id+'n').textContent='Net aggressive taker flow · USDT'}
+  for(const [id,n] of [['oi1',o1],['oi4',o4]]){$(id).textContent=pct(n);color($(id),n);$(id+'n').textContent='Open interest notional change'}
+  $('funding').textContent=pct(fund);color($('funding'),fund);$('fundingn').textContent='Last funding rate · interval '+(prem.lastFundingTime?new Date(Number(prem.nextFundingTime)-Number(prem.lastFundingTime)).toISOString().slice(11,16)+' approx':'as reported');
+  $('price').textContent='$'+price.toLocaleString('en-US',{maximumFractionDigits:2});$('change').textContent='24H '+Number(tick.priceChangePercent).toFixed(2)+'%';
+  let score=50,why=[];
+  if(s1>0){score+=6;why.push('Spot 1H buyers');}else{score-=6;why.push('Spot 1H sellers');}
+  if(s4>0){score+=8;why.push('Spot 4H buyers');}else{score-=8;why.push('Spot 4H sellers');}
+  if(f1>0){score+=4;why.push('Futures 1H buyers');}else{score-=4;why.push('Futures 1H sellers');}
+  if(f4>0){score+=5;why.push('Futures 4H buyers');}else{score-=5;why.push('Futures 4H sellers');}
+  if(o1>0&&o4>0){score+=8;why.push('OI expanding');}else if(o1<0&&o4<0){score-=5;why.push('OI contracting');}
+  if(fund>0.01){score-=5;why.push('positive funding/crowding caution');}else if(fund<-.01){score+=2;why.push('negative funding');}
+  score=Math.max(0,Math.min(100,Math.round(score)));$('score').textContent=score+'/100';$('scorebar').style.width=score+'%';
+  $('bias').textContent=score>=62?'Bullish flow bias':score<=38?'Bearish flow bias':'Mixed / Neutral';$('bias').className=score>=62?'green':score<=38?'red':'yellow';$('reason').textContent=why.join(' · ')+' . This is a transparent heuristic, not a probability or entry signal.';
+  $('updated').textContent='Updated '+new Date().toLocaleString();$('conn').textContent='REST data connected';$('conn').className='status green';
+  lastData={sym};
+ }catch(e){$('conn').textContent='Data error';$('conn').className='status red';$('updated').textContent=e.message+' — check connection, symbol or Binance API access.'}
+ finally{$('refresh').disabled=false}
+}
+function connectLiq(){
+ if(socket)socket.close();
+ const sym=$('symbol').value.trim().toLowerCase();
+ socket=new WebSocket(`wss://fstream.binance.com/ws/${sym}@forceOrder`);
+ socket.onopen=()=>{$('conn').textContent='REST + liquidation stream connected';};
+ socket.onmessage=ev=>{try{const d=JSON.parse(ev.data),o=d.o;if(!o)return;liqs.unshift({time:new Date(o.T).toLocaleTimeString(),side:o.S,price:Number(o.ap||o.p),qty:Number(o.z||o.q),usd:Number(o.ap||o.p)*Number(o.z||o.q)});liqs=liqs.slice(0,50);renderLiq()}catch{}};
+ socket.onerror=()=>{$('conn').textContent='Liquidation stream unavailable';};
+ socket.onclose=()=>{if(lastData.sym===$('symbol').value.trim().toUpperCase())$('conn').textContent='Liquidation stream disconnected';};
+}
+function renderLiq(){
+ $('liq').innerHTML=liqs.length?liqs.map(x=>`<div class="liqrow"><span>${x.time} · <b class="${x.side==='SELL'?'red':'green'}">${x.side==='SELL'?'Long liquidated':'Short liquidated'}</b></span><span>$${x.price.toLocaleString()} · ${fmt(x.usd)}</span></div>`).join(''):'<div class="small">No liquidation events received yet.</div>';
+}
+$('refresh').onclick=()=>{load();connectLiq()};
+load();connectLiq();setInterval(load,60000);
+</script>
+</body></html>
