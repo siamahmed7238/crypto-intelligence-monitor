@@ -56,11 +56,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <footer>Public Binance market endpoints only; no Binance login, API key, order placement or account access. CVD here is an estimate from candle taker-buy quote volume: 2 × taker-buy quote volume − total quote volume. Data may be delayed, incomplete or unavailable due to network/API restrictions. Liquidation stream reports only observed events; Binance does not provide a public predictive liquidation heatmap endpoint. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
-const fmt=n=>{if(!Number.isFinite(n))return '--';let a=Math.abs(n);return (n<0?'-':'')+(a>=1e9?'
-</body></html>+(a/1e9).toFixed(2)+'B':a>=1e6?'
-</body></html>+(a/1e6).toFixed(2)+'M':a>=1e3?'
-</body></html>+(a/1e3).toFixed(2)+'K':'
-</body></html>+a.toFixed(2))};
+const fmt=n=>{if(!Number.isFinite(n))return '--';const a=Math.abs(n);const v=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(2)+'K':a.toFixed(2);return (n<0?'-':'')+'$'+v};
 const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',lastData={};
@@ -105,8 +101,7 @@ async function load(){
   setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
   $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · Binance USDⓈ-M':'Unavailable — excluded from score';
-  $('price').textContent=Number.isFinite(price)?'
-</body></html>+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
+  $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
   const change=tick?Number(tick.priceChangePercent):NaN;
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
   const signals=[];
@@ -145,8 +140,7 @@ function connectLiq(){
  socket.onclose=()=>{if(lastSymbol===sym){$('conn').textContent='Liquidation stream disconnected';setTimeout(()=>{if(lastSymbol===sym)connectLiq()},5000)}};
 }
 function renderLiq(){
- $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>
-</body></html>+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
+ $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
 $('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}load()};
 load();connectLiq();setInterval(load,15*60*1000);
