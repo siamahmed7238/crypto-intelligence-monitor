@@ -42,6 +42,13 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">Aggressive Flow</div><div class="value" id="flowScore">--</div><div class="small" id="flowNote">Waiting for flow data</div></div>
  <div class="metric"><div class="label">Positioning Context</div><div class="value" id="positionScore">--</div><div class="small" id="positionNote">Waiting for price and OI</div></div>
 </div><div class="note" style="margin-top:10px">Scores are analytical context, not trade signals. OI expansion alone is not bullish or bearish; it is interpreted alongside price change. Missing data is excluded.</div></section>
+<section class="panel"><h2>Live Aggressive Flow · Rolling 5 Minutes</h2>
+ <div class="grid">
+  <div class="metric"><div class="label">Spot live net taker flow</div><div class="value" id="liveSpotFlow">--</div><div class="small" id="liveSpotFlowNote">Connecting trade stream…</div></div>
+  <div class="metric"><div class="label">Futures live net taker flow</div><div class="value" id="liveFuturesFlow">--</div><div class="small" id="liveFuturesFlowNote">Connecting trade stream…</div></div>
+ </div>
+ <div class="note" style="margin-top:10px">Real-time aggregate trades, classified by taker side. Positive = aggressive buys; negative = aggressive sells. Rolling five-minute window; resets when the page is refreshed or the symbol changes.</div>
+</section>
 <section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
@@ -58,6 +65,14 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
+<section class="panel"><h2>Order Book Liquidity · Spot vs Futures</h2>
+ <div class="grid">
+  <div class="metric"><div class="label">Spot bid/ask imbalance · ±0.5%</div><div class="value" id="spotBookImbalance">--</div><div class="small" id="spotBookNote">Waiting for order book snapshot…</div></div>
+  <div class="metric"><div class="label">Futures bid/ask imbalance · ±0.5%</div><div class="value" id="futuresBookImbalance">--</div><div class="small" id="futuresBookNote">Waiting for order book snapshot…</div></div>
+ </div>
+ <div class="small" id="bookUpdated">Order book snapshots not loaded yet.</div>
+ <div class="note" style="margin-top:8px">Uses the top 100 visible price levels within 0.5% of the midpoint. Positive imbalance means more displayed bid notional; negative means more displayed ask notional. This is a periodic snapshot, not a reconstructed full-depth heatmap; hidden orders and cancellations are not visible.</div>
+</section>
 <section class="panel"><h2>Liquidation Clusters · Observed Binance liquidations</h2><div class="note">This is a live tape of actual forced orders grouped by execution price. It is NOT a predictive liquidation heatmap or a map of positions waiting to be liquidated.</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
 </main>
@@ -68,6 +83,11 @@ const fmt=n=>{if(!Number.isFinite(n))return '--';const a=Math.abs(n);const v=a>=
 const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',lastData={};
+let aggSymbol='',aggSockets={spot:null,futures:null};
+const flowState={
+ spot:{rows:[],head:0,net:0,buy:0,sell:0,count:0},
+ futures:{rows:[],head:0,net:0,buy:0,sell:0,count:0}
+};
 async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function settled(url){try{return {ok:true,data:await get(url)}}catch(error){return {ok:false,error:error.message}}}
 function cvd(klines,count){
@@ -81,6 +101,124 @@ function flowImbalance(klines,count){
  let net=0,total=0;
  for(const k of arr){const q=Number(k[7]),buy=Number(k[10]);if(!Number.isFinite(q)||!Number.isFinite(buy))return NaN;net+=2*buy-q;total+=q}
  return total>0?100*net/total:NaN;
+}
+function pruneFlow(type){
+ const state=flowState[type],cutoff=Date.now()-5*60*1000;
+ while(state.head<state.rows.length&&state.rows[state.head].time<cutoff){
+  const old=state.rows[state.head++];
+  state.net-=old.signed;
+  if(old.isBuy)state.buy-=old.usd;else state.sell-=old.usd;
+  state.count--;
+ }
+ if(state.head>2000&&state.head>state.rows.length/2){state.rows=state.rows.slice(state.head);state.head=0}
+}
+function renderLiveFlow(type){
+ const state=flowState[type];
+ pruneFlow(type);
+ const prefix=type==='spot'?'liveSpotFlow':'liveFuturesFlow';
+ const value=$(prefix),note=$(prefix+'Note');
+ if(!value||!note)return;
+ value.textContent=fmt(state.net);
+ color(value,state.net);
+ note.textContent=state.count+' aggTrade events · Buy '+fmt(state.buy)+' · Sell '+fmt(state.sell);
+}
+function addAggTrade(type,event){
+ const state=flowState[type];
+ const price=Number(event.p),qty=Number(event.q);
+ const time=Number(event.T||event.E||Date.now());
+ if(!Number.isFinite(price)||!Number.isFinite(qty)||price<=0||qty<=0)return;
+ const usd=price*qty;
+ const isBuy=!event.m;
+ const signed=isBuy?usd:-usd;
+ state.rows.push({time,usd,signed,isBuy});
+ state.net+=signed;
+ if(isBuy)state.buy+=usd;else state.sell+=usd;
+ state.count++;
+ pruneFlow(type);
+ renderLiveFlow(type);
+}
+function resetLiveFlow(){
+ for(const type of ['spot','futures']){
+  Object.assign(flowState[type],{rows:[],head:0,net:0,buy:0,sell:0,count:0});
+  renderLiveFlow(type);
+ }
+}
+function setAggStatus(type,message){
+ const id=type==='spot'?'liveSpotFlowNote':'liveFuturesFlowNote';
+ const el=$(id);if(el&&flowState[type].count===0)el.textContent=message;
+}
+function connectAggSocket(type,sym){
+ const base=type==='spot'?'wss://stream.binance.com:443/ws/':'wss://fstream.binance.com/market/ws/';
+ const ws=new WebSocket(base+sym+'@aggTrade');
+ aggSockets[type]=ws;
+ ws.onopen=()=>{if(aggSymbol===sym)setAggStatus(type,'Live trade stream connected · collecting 5-minute flow')};
+ ws.onmessage=ev=>{
+  if(aggSymbol!==sym)return;
+  try{const event=JSON.parse(ev.data);if(event.e==='aggTrade')addAggTrade(type,event)}catch{}
+ };
+ ws.onerror=()=>{if(aggSymbol===sym)setAggStatus(type,'Trade stream error · reconnecting')};
+ ws.onclose=()=>{
+  if(aggSymbol===sym){
+   setAggStatus(type,'Trade stream disconnected · reconnecting');
+   setTimeout(()=>{if(aggSymbol===sym)connectAggSocket(type,sym)},5000);
+  }
+ };
+}
+function connectAggTrades(){
+ const sym=$('symbol').value.trim().toLowerCase();
+ if(!/^[a-z0-9]{5,20}$/.test(sym))return;
+ if(aggSymbol===sym&&Object.values(aggSockets).some(ws=>ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)))return;
+ aggSymbol=sym;
+ for(const type of ['spot','futures']){
+  const old=aggSockets[type];
+  if(old){old.onclose=null;old.close();aggSockets[type]=null}
+ }
+ resetLiveFlow();
+ setAggStatus('spot','Connecting Spot aggregate trades…');
+ setAggStatus('futures','Connecting Futures aggregate trades…');
+ connectAggSocket('spot',sym);
+ connectAggSocket('futures',sym);
+}
+function orderBookStats(book){
+ if(!book||!Array.isArray(book.bids)||!Array.isArray(book.asks)||!book.bids.length||!book.asks.length)throw Error('Invalid order book response');
+ const bestBid=Number(book.bids[0][0]),bestAsk=Number(book.asks[0][0]);
+ const mid=(bestBid+bestAsk)/2;
+ if(!Number.isFinite(mid)||mid<=0)throw Error('Invalid midpoint');
+ let bid=0,ask=0;
+ for(const level of book.bids){
+  const p=Number(level[0]),q=Number(level[1]);
+  if(Number.isFinite(p)&&Number.isFinite(q)&&p>=mid*0.995)bid+=p*q;
+ }
+ for(const level of book.asks){
+  const p=Number(level[0]),q=Number(level[1]);
+  if(Number.isFinite(p)&&Number.isFinite(q)&&p<=mid*1.005)ask+=p*q;
+ }
+ const total=bid+ask;
+ return {bid,ask,imbalance:total>0?(bid-ask)/total*100:NaN,spreadBps:(bestAsk-bestBid)/mid*10000};
+}
+function updateBookCard(type,result){
+ const id=type==='spot'?'spotBookImbalance':'futuresBookImbalance';
+ const note=$(type==='spot'?'spotBookNote':'futuresBookNote');
+ const el=$(id);
+ if(!result.ok){el.textContent='Unavailable';el.className='value yellow';note.textContent=result.error;return}
+ try{
+  const stats=orderBookStats(result.data);
+  el.textContent=pct(stats.imbalance);
+  color(el,stats.imbalance);
+  note.textContent='Bid '+fmt(stats.bid)+' · Ask '+fmt(stats.ask)+' · Spread '+stats.spreadBps.toFixed(2)+' bps';
+ }catch(error){el.textContent='Unavailable';el.className='value yellow';note.textContent=error.message}
+}
+async function loadOrderBook(){
+ const sym=$('symbol').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
+ const [spot,futures]=await Promise.all([
+  settled('https://api.binance.com/api/v3/depth?symbol='+sym+'&limit=100'),
+  settled('https://fapi.binance.com/fapi/v1/depth?symbol='+sym+'&limit=100')
+ ]);
+ if($('symbol').value.trim().toUpperCase()!==sym)return;
+ updateBookCard('spot',spot);
+ updateBookCard('futures',futures);
+ $('bookUpdated').textContent='Snapshot '+new Date().toLocaleTimeString()+' · '+sym+' · up to 100 levels';
 }
 function oiChange(rows){
  if(!Array.isArray(rows)||rows.length<2)return NaN;
@@ -119,6 +257,7 @@ async function load(){
   ].filter(x=>Number.isFinite(x.v));
   const flowRaw=flowParts.length?flowParts.reduce((s,x)=>s+x.v*x.w,0)/flowParts.reduce((s,x)=>s+x.w,0):NaN;
   const flowScore=Number.isFinite(flowRaw)?Math.round(Math.max(0,Math.min(100,50+flowRaw*2.5))):NaN;
+  const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
   const priceChange=tick?Number(tick.priceChangePercent):NaN;
   const oiParts=[o1,o4,o1d].filter(Number.isFinite);
   let posRaw=NaN;
@@ -128,7 +267,6 @@ async function load(){
    posRaw=oiAvg>0?Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.min(1,Math.abs(oiAvg)/2):0;
   }
   const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
-  const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
   const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
   setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');setMetric('spot1d',s1d,'Daily candle taker-flow estimate · USDT');
   setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');setMetric('fut1d',f1d,'Daily candle taker-flow estimate · USDT');
@@ -181,7 +319,10 @@ function connectLiq(){
 function renderLiq(){
  $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
-$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}load()};
-load();connectLiq();setInterval(load,15*60*1000);
+$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook()};
+load();connectLiq();connectAggTrades();loadOrderBook();
+setInterval(load,15*60*1000);
+setInterval(loadOrderBook,30*1000);
+setInterval(()=>{renderLiveFlow('spot');renderLiveFlow('futures')},1000);
 </script>
 </body></html>
