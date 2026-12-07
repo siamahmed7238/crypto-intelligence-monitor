@@ -40,14 +40,17 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
+ <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Futures CVD · Binance USDⓈ-M</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Loading</div></div>
+ <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
  <div class="metric"><div class="label">4H change</div><div class="value" id="oi4">--</div><div class="small" id="oi4n">Loading</div></div>
+ <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
 <section class="panel"><h2>Liquidation Clusters · Observed Binance liquidations</h2><div class="note">This is a live tape of actual forced orders grouped by execution price. It is NOT a predictive liquidation heatmap or a map of positions waiting to be liquidated.</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
@@ -83,6 +86,9 @@ async function load(){
  const urls=[
   ['spot','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=240'],
   ['futures','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=240'],
+  ['spot1d','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1d&limit=1'],
+  ['futures1d','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1d&limit=1'],
+  ['oi1d','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1d&limit=2'], 
   ['oi1','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'],
   ['oi4','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=4h&limit=5'],
   ['premium','https://fapi.binance.com/fapi/v1/premiumIndex?symbol='+sym],
@@ -93,12 +99,13 @@ async function load(){
   const data=Object.fromEntries(results);
   const sp=data.spot.ok?data.spot.data:null,fu=data.futures.ok?data.futures.data:null;
   const s1=sp?cvd(sp,60):NaN,s4=sp?cvd(sp,240):NaN,f1=fu?cvd(fu,60):NaN,f4=fu?cvd(fu,240):NaN;
-  const o1=data.oi1.ok?oiChange(data.oi1.data):NaN,o4=data.oi4.ok?oiChange(data.oi4.data):NaN;
+  const s1d=data.spot1d.ok?cvd(data.spot1d.data,1):NaN,f1d=data.futures1d.ok?cvd(data.futures1d.data,1):NaN;
+  const o1=data.oi1.ok?oiChange(data.oi1.data):NaN,o4=data.oi4.ok?oiChange(data.oi4.data):NaN,o1d=data.oi1d.ok?oiChange(data.oi1d.data):NaN;
   const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
   const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
-  setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');
-  setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');
-  setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);
+  setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');setMetric('spot1d',s1d,'Daily candle taker-flow estimate · USDT');
+  setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');setMetric('fut1d',f1d,'Daily candle taker-flow estimate · USDT');
+  setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);setMetric('oi1d',o1d,'Daily open interest notional change',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
   $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · Binance USDⓈ-M':'Unavailable — excluded from score';
   $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
@@ -106,7 +113,8 @@ async function load(){
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
   const signals=[];
   const add=(value,weight,label)=>{if(Number.isFinite(value)&&value!==0)signals.push({value:value>0?1:-1,weight,label})};
-  add(s1,6,'Spot 1H taker flow');add(s4,8,'Spot 4H taker flow');add(f1,4,'Futures 1H taker flow');add(f4,5,'Futures 4H taker flow');
+  add(s1,6,'Spot 1H taker flow');add(s4,8,'Spot 4H taker flow');add(s1d,10,'Spot 1D taker flow');add(f1,4,'Futures 1H taker flow');add(f4,5,'Futures 4H taker flow');add(f1d,7,'Futures 1D taker flow');
+  if(Number.isFinite(o1d)&&o1d!==0)signals.push({value:o1d>0?1:-1,weight:6,label:'OI 1D change'});
   if(Number.isFinite(o1)&&Number.isFinite(o4)){
    if(o1>0&&o4>0)signals.push({value:1,weight:8,label:'OI expanding'});
    else if(o1<0&&o4<0)signals.push({value:-1,weight:5,label:'OI contracting'});
