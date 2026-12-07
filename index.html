@@ -65,6 +65,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
+<section class="panel"><h2>Smart Money / Market Positioning · USDⓈ-M</h2>
+ <div class="grid">
+  <div class="metric"><div class="label">Global Long/Short Account Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
+  <div class="metric"><div class="label">Global Long Accounts</div><div class="value" id="globalLongPct">--</div><div class="small">Share of accounts with net long positions</div></div>
+  <div class="metric"><div class="label">Global Short Accounts</div><div class="value" id="globalShortPct">--</div><div class="small">Share of accounts with net short positions</div></div>
+  <div class="metric"><div class="label">Taker Buy/Sell Ratio · 30m</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
+  <div class="metric"><div class="label">Taker Buy Volume · 30m</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
+  <div class="metric"><div class="label">Taker Sell Volume · 30m</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
+ </div>
+ <div class="small" id="positioningUpdated">Positioning data not updated yet.</div>
+ <div class="note" style="margin-top:8px">Global ratio counts all accounts; it does not reveal whale identity, position size or prove market direction. Top-Trader-only account/position endpoints require an API key on Binance's documented API; never place a secret key in this public GitHub Pages code. A secure backend is needed for those metrics.</div>
+</section>
 <section class="panel"><h2>Order Book Liquidity · Spot vs Futures</h2>
  <div class="grid">
   <div class="metric"><div class="label">Spot bid/ask imbalance · ±0.5%</div><div class="value" id="spotBookImbalance">--</div><div class="small" id="spotBookNote">Waiting for order book snapshot…</div></div>
@@ -72,6 +84,14 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  </div>
  <div class="small" id="bookUpdated">Order book snapshots not loaded yet.</div>
  <div class="note" style="margin-top:8px">Uses the top 100 visible price levels within 0.5% of the midpoint. Positive imbalance means more displayed bid notional; negative means more displayed ask notional. This is a periodic snapshot, not a reconstructed full-depth heatmap; hidden orders and cancellations are not visible.</div>
+</section>
+<section class="panel"><h2>Liquidity Sweep Detection · 5m</h2>
+ <div class="grid">
+  <div class="metric"><div class="label">Spot Sweep</div><div class="value" id="spotSweep">--</div><div class="small" id="spotSweepNote">Checking recent closed candles…</div></div>
+  <div class="metric"><div class="label">Futures Sweep</div><div class="value" id="futuresSweep">--</div><div class="small" id="futuresSweepNote">Checking recent closed candles…</div></div>
+ </div>
+ <div class="small" id="sweepUpdated">Sweep scan not updated yet.</div>
+ <div class="note" style="margin-top:8px">Heuristic: scans the last 6 closed 5-minute candles for a wick beyond the previous 20-candle high/low followed by a close back inside the prior range. Volume versus the previous 20 candles is shown as context, not used as a guaranteed confirmation. Sweeps can fail or reverse again.</div>
 </section>
 <section class="panel"><h2>Liquidation Clusters · Observed Binance liquidations</h2><div class="note">This is a live tape of actual forced orders grouped by execution price. It is NOT a predictive liquidation heatmap or a map of positions waiting to be liquidated.</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
@@ -208,6 +228,118 @@ function updateBookCard(type,result){
   note.textContent='Bid '+fmt(stats.bid)+' · Ask '+fmt(stats.ask)+' · Spread '+stats.spreadBps.toFixed(2)+' bps';
  }catch(error){el.textContent='Unavailable';el.className='value yellow';note.textContent=error.message}
 }
+function baseVol(n){
+ if(!Number.isFinite(n))return '--';
+ return n.toLocaleString('en-US',{maximumFractionDigits:4});
+}
+function displayPct(n){return Number.isFinite(n)?(n*100).toFixed(2)+'%':'--'}
+function setRatioCard(id,n,note,formatter){
+ const el=$(id);
+ if(!el)return;
+ el.textContent=Number.isFinite(n)?formatter(n):'Unavailable';
+ color(el,n);
+ const noteId=id+'Note';
+ if($(noteId))$(noteId).textContent=note||'';
+}
+async function loadPositioning(){
+ const sym=$('symbol').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
+ const [globalLS,taker]=await Promise.all([
+  settled('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol='+sym+'&period=5m&limit=6'),
+  settled('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol='+sym+'&period=5m&limit=6')
+ ]);
+ if($('symbol').value.trim().toUpperCase()!==sym)return;
+ const lsRows=globalLS.ok&&Array.isArray(globalLS.data)?globalLS.data:[];
+ const ls=lsRows.length?lsRows[lsRows.length-1]:null;
+ if(ls){
+  const ratio=Number(ls.longShortRatio),long=Number(ls.longAccount),short=Number(ls.shortAccount);
+  $('globalLSRatio').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';
+  color($('globalLSRatio'),ratio>1?1:ratio<1?-1:0);
+  $('globalLongPct').textContent=displayPct(long);
+  color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
+  $('globalShortPct').textContent=displayPct(short);
+  color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
+  $('globalLSNote').textContent=ratio>1?'More accounts net long':ratio<1?'More accounts net short':'Accounts near balanced';
+ }else{
+  $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent=globalLS.error||'No recent global ratio data';
+  $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';
+ }
+ const takerRows=taker.ok&&Array.isArray(taker.data)?taker.data:[];
+ if(takerRows.length){
+  const buy=takerRows.reduce((sum,x)=>sum+Number(x.buyVol||0),0);
+  const sell=takerRows.reduce((sum,x)=>sum+Number(x.sellVol||0),0);
+  const ratio=sell>0?buy/sell:NaN;
+  $('takerRatio30').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';
+  color($('takerRatio30'),ratio>1?1:ratio<1?-1:0);
+  $('takerRatioNote').textContent=ratio>1?'Aggressive buying dominates':ratio<1?'Aggressive selling dominates':'Buy/sell flow balanced';
+  $('takerBuy30').textContent=baseVol(buy);
+  $('takerSell30').textContent=baseVol(sell);
+ }else{
+  $('takerRatio30').textContent='Unavailable';$('takerRatioNote').textContent=taker.error||'No recent taker-volume data';
+  $('takerBuy30').textContent='--';$('takerSell30').textContent='--';
+ }
+ const parts=[];
+ if(!ls)parts.push('Global ratio unavailable');
+ if(!takerRows.length)parts.push('Taker volume unavailable');
+ $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+(parts.length?' · '+parts.join(' · '):' · 5m data, latest 6 samples');
+}
+function detectSweep(klines,lookback=20,scanCount=6){
+ if(!Array.isArray(klines)||klines.length<lookback+scanCount+1)return {error:'Not enough candle history'};
+ const lastClosed=klines.length-2;
+ const first=Math.max(lookback,lastClosed-scanCount+1);
+ for(let i=lastClosed;i>=first;i--){
+  const previous=klines.slice(i-lookback,i);
+  const highs=previous.map(k=>Number(k[2])),lows=previous.map(k=>Number(k[3]));
+  if(!highs.every(Number.isFinite)||!lows.every(Number.isFinite))continue;
+  const priorHigh=Math.max(...highs),priorLow=Math.min(...lows);
+  const candle=klines[i];
+  const open=Number(candle[1]),high=Number(candle[2]),low=Number(candle[3]),close=Number(candle[4]),volume=Number(candle[5]);
+  if(![open,high,low,close,volume].every(Number.isFinite))continue;
+  const avgVolume=previous.reduce((sum,k)=>sum+Number(k[5]||0),0)/lookback;
+  const volumeMultiple=avgVolume>0?volume/avgVolume:NaN;
+  const bullish=low<priorLow&&close>priorLow;
+  const bearish=high>priorHigh&&close<priorHigh;
+  if(bullish||bearish){
+   return {type:bullish&&bearish?'Two-sided sweep':bullish?'Bullish sweep':'Bearish sweep',bullish,bearish,priorHigh,priorLow,high,low,close,volumeMultiple,closeTime:Number(candle[6])};
+  }
+ }
+ return {type:'No recent sweep'};
+}
+function renderSweep(type,result){
+ const id=type==='spot'?'spotSweep':'futuresSweep';
+ const note=$(type==='spot'?'spotSweepNote':'futuresSweepNote');
+ const el=$(id);
+ if(!result.ok){el.textContent='Unavailable';el.className='value yellow';note.textContent=result.error;return}
+ const scan=detectSweep(result.data);
+ if(scan.error){el.textContent='Insufficient data';el.className='value yellow';note.textContent=scan.error;return}
+ if(scan.type==='No recent sweep'){
+  el.textContent='No recent sweep';el.className='value yellow';
+  note.textContent='No wick-and-reclaim event in the last 6 closed 5m candles';
+  return;
+ }
+ el.textContent=scan.type;
+ el.className='value '+(scan.bullish&&scan.bearish?'yellow':scan.bullish?'green':'red');
+ const age=Number.isFinite(scan.closeTime)?Math.max(0,Math.round((Date.now()-scan.closeTime)/60000))+'m ago':'time n/a';
+ const vol=Number.isFinite(scan.volumeMultiple)?' · Volume '+scan.volumeMultiple.toFixed(2)+'× prior avg':'';
+ const detail=scan.bullish&&scan.bearish
+  ?'Both sides swept · High '+scan.high.toLocaleString()+' · Low '+scan.low.toLocaleString()
+  :scan.bullish
+   ?'Low swept below '+scan.priorLow.toLocaleString()+' then closed above · close '+scan.close.toLocaleString()
+   :'High swept above '+scan.priorHigh.toLocaleString()+' then closed below · close '+scan.close.toLocaleString();
+ note.textContent=detail+' · '+age+vol;
+}
+async function loadSweeps(){
+ const sym=$('symbol').value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
+ const [spot,futures]=await Promise.all([
+  settled('https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=5m&limit=100'),
+  settled('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=5m&limit=100')
+ ]);
+ if($('symbol').value.trim().toUpperCase()!==sym)return;
+ renderSweep('spot',spot);
+ renderSweep('futures',futures);
+ $('sweepUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · Spot and USDⓈ-M Futures · 5m';
+}
 async function loadOrderBook(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
@@ -319,9 +451,11 @@ function connectLiq(){
 function renderLiq(){
  $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
-$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook()};
-load();connectLiq();connectAggTrades();loadOrderBook();
+$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps()};
+load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();
 setInterval(load,15*60*1000);
+setInterval(loadPositioning,5*60*1000);
+setInterval(loadSweeps,60*1000);
 setInterval(loadOrderBook,30*1000);
 setInterval(()=>{renderLiveFlow('spot');renderLiveFlow('futures')},1000);
 </script>
