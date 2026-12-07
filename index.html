@@ -37,6 +37,11 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="row top"><div><div class="score" id="score">--/100</div><div id="bias" class="yellow">Waiting for data</div></div><div style="text-align:right"><div class="label">Price</div><div class="value" id="price">--</div><div class="small" id="change">--</div></div></div>
  <div class="bar"><span id="scorebar"></span></div><div class="note" id="reason" style="margin-top:10px">Score will appear after data loads.</div>
 </section>
+<section class="panel"><h2>Intelligence Diagnostics</h2><div class="grid">
+ <div class="metric"><div class="label">Data Quality</div><div class="value" id="dataQuality">--</div><div class="small" id="dataQualityNote">Waiting for source checks</div></div>
+ <div class="metric"><div class="label">Aggressive Flow</div><div class="value" id="flowScore">--</div><div class="small" id="flowNote">Waiting for flow data</div></div>
+ <div class="metric"><div class="label">Positioning Context</div><div class="value" id="positionScore">--</div><div class="small" id="positionNote">Waiting for price and OI</div></div>
+</div><div class="note" style="margin-top:10px">Scores are analytical context, not trade signals. OI expansion alone is not bullish or bearish; it is interpreted alongside price change. Missing data is excluded.</div></section>
 <section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
@@ -70,6 +75,13 @@ function cvd(klines,count){
  const arr=klines.slice(-count),values=arr.map(k=>2*Number(k[10])-Number(k[7]));
  return values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):NaN;
 }
+function flowImbalance(klines,count){
+ if(!Array.isArray(klines)||klines.length<count)return NaN;
+ const arr=klines.slice(-count);
+ let net=0,total=0;
+ for(const k of arr){const q=Number(k[7]),buy=Number(k[10]);if(!Number.isFinite(q)||!Number.isFinite(buy))return NaN;net+=2*buy-q;total+=q}
+ return total>0?100*net/total:NaN;
+}
 function oiChange(rows){
  if(!Array.isArray(rows)||rows.length<2)return NaN;
  const a=Number(rows[rows.length-2].sumOpenInterestValue),b=Number(rows[rows.length-1].sumOpenInterestValue);
@@ -101,25 +113,43 @@ async function load(){
   const s1=sp?cvd(sp,60):NaN,s4=sp?cvd(sp,240):NaN,f1=fu?cvd(fu,60):NaN,f4=fu?cvd(fu,240):NaN;
   const s1d=data.spot1d.ok?cvd(data.spot1d.data,1):NaN,f1d=data.futures1d.ok?cvd(data.futures1d.data,1):NaN;
   const o1=data.oi1.ok?oiChange(data.oi1.data):NaN,o4=data.oi4.ok?oiChange(data.oi4.data):NaN,o1d=data.oi1d.ok?oiChange(data.oi1d.data):NaN;
+  const flowParts=[
+   {v:sp?flowImbalance(sp,60):NaN,w:1.2},{v:sp?flowImbalance(sp,240):NaN,w:1.5},{v:data.spot1d.ok?flowImbalance(data.spot1d.data,1):NaN,w:1.8},
+   {v:fu?flowImbalance(fu,60):NaN,w:1},{v:fu?flowImbalance(fu,240):NaN,w:1.2},{v:data.futures1d.ok?flowImbalance(data.futures1d.data,1):NaN,w:1.5}
+  ].filter(x=>Number.isFinite(x.v));
+  const flowRaw=flowParts.length?flowParts.reduce((s,x)=>s+x.v*x.w,0)/flowParts.reduce((s,x)=>s+x.w,0):NaN;
+  const flowScore=Number.isFinite(flowRaw)?Math.round(Math.max(0,Math.min(100,50+flowRaw*2.5))):NaN;
+  const priceChange=tick?Number(tick.priceChangePercent):NaN;
+  const oiParts=[o1,o4,o1d].filter(Number.isFinite);
+  let posRaw=NaN;
+  if(Number.isFinite(priceChange)&&oiParts.length){
+   const oiAvg=oiParts.reduce((a,b)=>a+b,0)/oiParts.length;
+   posRaw=Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.sign(oiAvg)*Math.min(1,Math.abs(oiAvg)/2);
+  }
+  const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
   const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
   const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
   setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');setMetric('spot1d',s1d,'Daily candle taker-flow estimate · USDT');
   setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');setMetric('fut1d',f1d,'Daily candle taker-flow estimate · USDT');
   setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);setMetric('oi1d',o1d,'Daily open interest notional change',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
+  const validSources=results.filter(([,r])=>r.ok).length;
+  const quality=Math.round(validSources/urls.length*100);
+  $('dataQuality').textContent=quality+'/100';color($('dataQuality'),quality>=80?1:quality>=50?0:-1);
+  $('dataQualityNote').textContent=validSources+'/'+urls.length+' REST sources responding';
+  $('flowScore').textContent=Number.isFinite(flowScore)?flowScore+'/100':'--';
+  if(Number.isFinite(flowScore))color($('flowScore'),flowScore>55?1:flowScore<45?-1:0);
+  $('flowNote').textContent=Number.isFinite(flowRaw)?'Weighted taker-flow imbalance '+flowRaw.toFixed(2)+'%':'Insufficient valid CVD data';
+  $('positionScore').textContent=Number.isFinite(positionScore)?positionScore+'/100':'--';
+  if(Number.isFinite(positionScore))color($('positionScore'),positionScore>55?1:positionScore<45?-1:0);
+  $('positionNote').textContent=Number.isFinite(posRaw)?'24H price change + OI expansion/contraction context':'Insufficient price/OI data';
   $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · Binance USDⓈ-M':'Unavailable — excluded from score';
   $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
   const change=tick?Number(tick.priceChangePercent):NaN;
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
   const signals=[];
-  const add=(value,weight,label)=>{if(Number.isFinite(value)&&value!==0)signals.push({value:value>0?1:-1,weight,label})};
-  add(s1,6,'Spot 1H taker flow');add(s4,8,'Spot 4H taker flow');add(s1d,10,'Spot 1D taker flow');add(f1,4,'Futures 1H taker flow');add(f4,5,'Futures 4H taker flow');add(f1d,7,'Futures 1D taker flow');
-  if(Number.isFinite(o1d)&&o1d!==0)signals.push({value:o1d>0?1:-1,weight:6,label:'OI 1D change'});
-  if(Number.isFinite(o1)&&Number.isFinite(o4)){
-   if(o1>0&&o4>0)signals.push({value:1,weight:8,label:'OI expanding'});
-   else if(o1<0&&o4<0)signals.push({value:-1,weight:5,label:'OI contracting'});
-  }
-  if(Number.isFinite(fund)){if(fund>0.01)signals.push({value:-1,weight:5,label:'Positive funding / crowding caution'});else if(fund<-.01)signals.push({value:1,weight:2,label:'Negative funding'})}
+  if(Number.isFinite(flowRaw))signals.push({value:flowRaw/4,weight:0.65,label:'Normalized spot/futures taker flow'});
+  if(Number.isFinite(posRaw))signals.push({value:posRaw,weight:0.35,label:'Price + OI positioning context'});
   if(signals.length){
    const weighted=signals.reduce((s,x)=>s+x.value*x.weight,0),total=signals.reduce((s,x)=>s+x.weight,0);
    const score=Math.max(0,Math.min(100,Math.round(50+50*weighted/total)));
