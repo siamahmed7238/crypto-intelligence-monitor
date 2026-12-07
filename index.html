@@ -124,7 +124,8 @@ async function load(){
   let posRaw=NaN;
   if(Number.isFinite(priceChange)&&oiParts.length){
    const oiAvg=oiParts.reduce((a,b)=>a+b,0)/oiParts.length;
-   posRaw=Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.sign(oiAvg)*Math.min(1,Math.abs(oiAvg)/2);
+   // OI expansion confirms participation; contraction is neutral, not automatically bearish/bullish.
+   posRaw=oiAvg>0?Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.min(1,Math.abs(oiAvg)/2):0;
   }
   const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
   const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
