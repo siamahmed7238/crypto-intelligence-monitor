@@ -258,14 +258,25 @@ function setRatioCard(id,n,note,formatter){
 }
 function emaSeries(values,period){
  const out=Array(values.length).fill(null);
- if(values.length<period)return out;
- let sum=0;
- for(let i=0;i<period;i++){if(!Number.isFinite(values[i]))return out;sum+=values[i]}
- let prev=sum/period;out[period-1]=prev;
+ let window=[],prev=null,started=false;
  const alpha=2/(period+1);
- for(let i=period;i<values.length;i++){
-  if(!Number.isFinite(values[i]))continue;
-  prev=values[i]*alpha+prev*(1-alpha);out[i]=prev;
+ for(let i=0;i<values.length;i++){
+  const value=values[i];
+  if(!Number.isFinite(value)){
+   if(!started)window=[];
+   continue;
+  }
+  if(!started){
+   window.push(value);
+   if(window.length>period)window.shift();
+   if(window.length===period){
+    prev=window.reduce((sum,x)=>sum+x,0)/period;
+    out[i]=prev;started=true;
+   }
+  }else{
+   prev=value*alpha+prev*(1-alpha);
+   out[i]=prev;
+  }
  }
  return out;
 }
@@ -308,7 +319,8 @@ function findRsiDivergence(highs,lows,rsis,pivot=3){
  return {type:'No confirmed divergence'};
 }
 function technicalBreakout(rows,lookback=20,scan=8){
- const last=rows.length-2;
+ // Caller supplies closed candles only, so the last array element is confirmed.
+ const last=rows.length-1;
  if(last<lookback+scan)return {type:'Insufficient candle history'};
  let newest=null;
  for(let i=Math.max(lookback,last-scan+1);i<=last;i++){
