@@ -23,6 +23,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:8px 4px;bord
 #liq{max-height:210px;overflow:auto}.liqrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
 footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max-width:900px;margin:auto}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.multi-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+.multi-table th{color:var(--muted);font-weight:650;text-align:right;padding:9px 7px;border-bottom:1px solid var(--line)}
+.multi-table th:first-child,.multi-table td:first-child{text-align:left}
+.multi-table td{text-align:right;padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:middle}
+.coin-select{background:transparent;border:0;color:#eef4fb;padding:3px 0;text-align:left;font-weight:750;cursor:pointer}
+.multi-score{font-weight:800}.coin-tags{display:flex;gap:4px;flex-wrap:wrap;max-width:180px;justify-content:flex-end}
+.coin-tag{font-size:10px;border-radius:5px;padding:3px 5px;background:#27364a;color:#cbd7e5}
+.coin-tag.hot{color:#f2c14e}.coin-tag.up{color:var(--green)}.coin-tag.down{color:var(--red)}
+@media(max-width:600px){#multiCoinPanel .row select{max-width:145px}}
+
 </style>
 </head>
 <body>
@@ -31,6 +42,34 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <section class="panel">
  <div class="row top"><div><div class="label">Market</div><div style="font-size:23px;font-weight:800" id="symbolTitle">BTCUSDT</div></div><div class="row"><input id="symbol" value="BTCUSDT" aria-label="Symbol" style="width:112px"><button id="refresh">Refresh</button></div></div>
  <div class="small" id="updated">Waiting for data…</div>
+</section>
+<section class="panel" id="multiCoinPanel">
+ <div class="row top">
+  <div><h2>Multi-Coin Intelligence Scanner · Top 30 USDT Perpetuals</h2><div class="small" id="multiCoinStatus">Waiting for market scan…</div></div>
+  <button id="multiScanBtn" type="button">Scan Now</button>
+ </div>
+ <div class="row" style="margin:10px 0">
+  <label class="label" for="multiFilter">Filter</label>
+  <select id="multiFilter">
+   <option value="all">All coins</option><option value="early">Early momentum</option><option value="volume">Volume surge</option><option value="oi">OI surge</option><option value="bull">Bullish momentum</option><option value="bear">Bearish momentum</option><option value="funding">Extreme funding</option>
+  </select>
+  <label class="label" for="multiSort">Sort</label>
+  <select id="multiSort">
+   <option value="score">Intelligence score</option><option value="volume">Volume surge</option><option value="change24">24H change</option><option value="oi1h">OI 1H</option>
+  </select>
+ </div>
+ <div class="grid">
+  <div class="metric"><div class="label">Markets scanned</div><div class="value" id="multiScanned">--</div><div class="small">Top liquid USDT perpetual contracts</div></div>
+  <div class="metric"><div class="label">Early momentum candidates</div><div class="value" id="multiEarly">--</div><div class="small">1H/4H move + volume context</div></div>
+  <div class="metric"><div class="label">High volume activity</div><div class="value" id="multiVolume">--</div><div class="small">Last closed 1H vs prior 24H average</div></div>
+ </div>
+ <div class="table-wrap" style="overflow-x:auto;margin-top:12px">
+  <table class="multi-table" style="min-width:1040px">
+   <thead><tr><th>Coin</th><th>Score</th><th>24H</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding</th><th>Taker B/S</th><th>Activity</th></tr></thead>
+   <tbody id="multiCoinRows"><tr><td colspan="11" class="small">Waiting for first scan…</td></tr></tbody>
+  </table>
+ </div>
+ <div class="note" style="margin-top:10px">Universe: highest 24H quote-volume eligible crypto USDT perpetuals, excluding stablecoin bases and non-crypto/TradFi contracts. Per-symbol 1H candles, OI history and 5m taker buy/sell history are collected in small batches. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce data quality.</div>
 </section>
 <section class="panel">
  <h2>Market Intelligence Score <span class="small">(experimental, not a trade signal)</span></h2>
@@ -350,7 +389,167 @@ function priceText(n){
  if(!Number.isFinite(n))return "--";
  return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
-async function loadTechnical(){
+async 
+const multiStableBases=new Set(['USDT','USDC','BUSD','TUSD','FDUSD','USDP','DAI','USDE','USD1','USDS','UST','USTC']);
+let multiScanBusy=false,multiCoinRows=[],multiLastScan=0;
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const finite=(v)=>Number.isFinite(Number(v))?Number(v):NaN;
+function pctCell(v){return Number.isFinite(v)?(v>=0?'+':'')+v.toFixed(2)+'%':'--'}
+function ratioCell(v){return Number.isFinite(v)?v.toFixed(2)+'x':'--'}
+function scoreFromSignal(v){return Number.isFinite(v)?Math.round(50+50*clamp(v,-1,1)):NaN}
+function oiDelta(rows,backHours){
+ if(!Array.isArray(rows)||rows.length<2)return NaN;
+ const last=rows[rows.length-1],lastTime=Number(last.timestamp),lastValue=Number(last.sumOpenInterestValue);
+ let base=null;
+ if(backHours===1){
+  const candidate=rows[rows.length-2];
+  if(lastTime-Number(candidate.timestamp)>=45*60*1000)base=candidate;
+ }else{
+  for(let i=0;i<rows.length-1;i++){
+   if(lastTime-Number(rows[i].timestamp)>=3.5*60*60*1000){base=rows[i];break}
+  }
+ }
+ if(!base)return NaN;
+ const baseValue=Number(base.sumOpenInterestValue);
+ return Number.isFinite(lastValue)&&Number.isFinite(baseValue)&&baseValue>0?(lastValue/baseValue-1)*100:NaN;
+}
+function coinMetrics(symbol,ticker,funding,klines,oiRows,takerRows){
+ const closed=Array.isArray(klines)?klines.slice(0,-1):[];
+ const last=closed[closed.length-1],prev=closed[closed.length-2],fourBack=closed[closed.length-5];
+ const close=last?Number(last[4]):NaN;
+ const change1h=last&&prev&&Number(prev[4])>0?(close/Number(prev[4])-1)*100:NaN;
+ const change4h=last&&fourBack&&Number(fourBack[4])>0?(close/Number(fourBack[4])-1)*100:NaN;
+ let volumeSpike=NaN;
+ if(closed.length>=25){
+  const prior=closed.slice(-25,-1).map(k=>Number(k[7]));
+  const recent=Number(closed[closed.length-1][7]);
+  const avg=prior.every(Number.isFinite)?prior.reduce((a,b)=>a+b,0)/prior.length:NaN;
+  if(Number.isFinite(avg)&&avg>0&&Number.isFinite(recent))volumeSpike=recent/avg;
+ }
+ const oi1h=oiDelta(oiRows,1),oi4h=oiDelta(oiRows,4);
+ const buy=takerRows.reduce((s,x)=>s+Number(x.buyVol||0),0);
+ const sell=takerRows.reduce((s,x)=>s+Number(x.sellVol||0),0);
+ const takerRatio=sell>0?buy/sell:NaN;
+ const change24=Number(ticker.priceChangePercent);
+ const quoteVolume=Number(ticker.quoteVolume);
+ const fundingPct=Number(funding?.lastFundingRate)*100;
+ const markPrice=Number(funding?.markPrice);
+ const momentumSignal=Number.isFinite(change1h)&&Number.isFinite(change4h)&&Number.isFinite(change24)
+  ?clamp(.25*change1h/2+.45*change4h/4+.30*change24/10,-1,1):NaN;
+ const momentumScore=scoreFromSignal(momentumSignal);
+ const volumeScore=Number.isFinite(volumeSpike)?Math.round(clamp(volumeSpike/3,0,1)*100):NaN;
+ const takerSignal=Number.isFinite(takerRatio)?clamp((takerRatio-1)*1.5,-1,1):NaN;
+ const oiExpansion=Number.isFinite(oi1h)&&oi1h>0;
+ const priceDirection=Number.isFinite(change1h)?Math.sign(change1h):0;
+ const positioningSignal=Number.isFinite(takerSignal)
+  ?clamp(.70*takerSignal+.30*(oiExpansion?priceDirection:0),-1,1):NaN;
+ const positioningScore=scoreFromSignal(positioningSignal);
+ const components=[
+  {v:momentumScore,w:.45},{v:volumeScore,w:.25},{v:positioningScore,w:.30}
+ ].filter(x=>Number.isFinite(x.v));
+ const score=components.length>=2?Math.round(components.reduce((s,x)=>s+x.v*x.w,0)/components.reduce((s,x)=>s+x.w,0)):NaN;
+ const quality=[Number.isFinite(change24),Number.isFinite(change1h)&&Number.isFinite(change4h),Number.isFinite(volumeSpike),Number.isFinite(oi1h),Number.isFinite(takerRatio),Number.isFinite(fundingPct)].filter(Boolean).length/6*100;
+ const early=Number.isFinite(change1h)&&Number.isFinite(change4h)&&change1h>=.5&&change4h>0&&Number.isFinite(volumeSpike)&&volumeSpike>=1.5;
+ const oiSurge=Number.isFinite(oi1h)&&oi1h>=1.5;
+ const fundingExtreme=Number.isFinite(fundingPct)&&Math.abs(fundingPct)>=.05;
+ const takerBuy=Number.isFinite(takerRatio)&&takerRatio>=1.25;
+ const takerSell=Number.isFinite(takerRatio)&&takerRatio<=.80;
+ return {symbol,price:close,markPrice,change24,change1h,change4h,quoteVolume,volumeSpike,oi1h,oi4h,fundingPct,takerRatio,buy,sell,momentumScore,volumeScore,positioningScore,score,quality,early,oiSurge,fundingExtreme,takerBuy,takerSell};
+}
+function coinTag(label,kind){return '<span class="coin-tag '+kind+'">'+label+'</span>'}
+function renderMultiCoin(){
+ const filter=$('multiFilter').value,sort=$('multiSort').value;
+ let rows=multiCoinRows.slice();
+ if(filter==='early')rows=rows.filter(x=>x.early);
+ if(filter==='volume')rows=rows.filter(x=>Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5);
+ if(filter==='oi')rows=rows.filter(x=>x.oiSurge);
+ if(filter==='bull')rows=rows.filter(x=>Number.isFinite(x.momentumScore)&&x.momentumScore>=60);
+ if(filter==='bear')rows=rows.filter(x=>Number.isFinite(x.momentumScore)&&x.momentumScore<=40);
+ if(filter==='funding')rows=rows.filter(x=>x.fundingExtreme);
+ const key={score:'score',volume:'volumeSpike',change24:'change24',oi1h:'oi1h'}[sort]||'score';
+ rows.sort((a,b)=>(Number.isFinite(b[key])?b[key]:-Infinity)-(Number.isFinite(a[key])?a[key]:-Infinity));
+ $('multiCoinRows').innerHTML=rows.length?rows.map(x=>{
+  const sc=Number.isFinite(x.score)?x.score:'--';
+  const scClass=Number.isFinite(x.score)&&x.score>=60?'green':Number.isFinite(x.score)&&x.score<=40?'red':'yellow';
+  const tags=[];
+  if(x.early)tags.push(coinTag('EARLY','hot'));
+  if(Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5)tags.push(coinTag('VOL '+x.volumeSpike.toFixed(1)+'x','hot'));
+  if(x.oiSurge)tags.push(coinTag('OI SURGE','up'));
+  if(x.takerBuy)tags.push(coinTag('TAKER BUY','up'));
+  if(x.takerSell)tags.push(coinTag('TAKER SELL','down'));
+  if(x.fundingExtreme)tags.push(coinTag('FUNDING HOT','hot'));
+  if(!tags.length)tags.push(coinTag('NORMAL',''));
+  return '<tr><td><button type="button" class="coin-select" data-symbol="'+x.symbol+'">'+x.symbol+'</button><div class="small">Data '+Math.round(x.quality)+'%</div></td>'+
+   '<td class="multi-score '+scClass+'">'+sc+'</td><td>'+pctCell(x.change24)+'</td><td>'+pctCell(x.change1h)+'</td><td>'+pctCell(x.change4h)+'</td>'+
+   '<td>'+ratioCell(x.volumeSpike)+'</td><td>'+pctCell(x.oi1h)+'</td><td>'+pctCell(x.oi4h)+'</td><td>'+pctCell(x.fundingPct)+'</td><td>'+ratioCell(x.takerRatio)+'</td><td><div class="coin-tags">'+tags.join('')+'</div></td></tr>';
+ }).join(''):'<tr><td colspan="11" class="small">No coins match this filter, or required data is not available.</td></tr>';
+}
+async function mapPool(items,concurrency,worker){
+ const out=new Array(items.length);let next=0;
+ const workers=Array.from({length:Math.min(concurrency,items.length)},async()=>{
+  while(true){const i=next++;if(i>=items.length)return;try{out[i]=await worker(items[i],i)}catch(error){out[i]={error:error.message}}}
+ });
+ await Promise.all(workers);return out;
+}
+async function loadMultiCoin(){
+ if(multiScanBusy)return;
+ multiScanBusy=true;
+ const btn=$('multiScanBtn');btn.disabled=true;btn.textContent='Scanning…';
+ $('multiCoinStatus').textContent='Loading Binance Futures universe, 24H tickers and funding…';
+ try{
+  const [exchange,tickers,fundingResult]=await Promise.all([
+   settled('https://fapi.binance.com/fapi/v1/exchangeInfo'),
+   settled('https://fapi.binance.com/fapi/v1/ticker/24hr'),
+   settled('https://fapi.binance.com/fapi/v1/premiumIndex')
+  ]);
+  if(!exchange.ok||!tickers.ok||!fundingResult.ok)throw Error('Universe API unavailable: '+[exchange,tickers,fundingResult].filter(x=>!x.ok).map(x=>x.error).join(' · '));
+  const contracts=exchange.data.symbols||[];
+  const eligible=new Set(contracts.filter(x=>x.status==='TRADING'&&x.quoteAsset==='USDT'&&x.contractType==='PERPETUAL'&&x.underlyingType==='COIN'&&!multiStableBases.has(x.baseAsset)).map(x=>x.symbol));
+  const tickerRows=Array.isArray(tickers.data)?tickers.data:[];
+  const fundingMap=new Map((Array.isArray(fundingResult.data)?fundingResult.data:[]).map(x=>[x.symbol,x]));
+  const universe=tickerRows.filter(x=>eligible.has(x.symbol)&&Number(x.quoteVolume)>0&&Number.isFinite(Number(x.lastPrice)))
+   .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)).slice(0,30);
+  if(!universe.length)throw Error('No eligible USDT crypto perpetuals were returned');
+  $('multiCoinStatus').textContent='Deep scan of '+universe.length+' high-volume contracts · 4 workers · fetching 1H candles, OI and taker flow…';
+  const details=await mapPool(universe,4,async ticker=>{
+   const sym=ticker.symbol;
+   const [klines,oi,taker]=await Promise.all([
+    settled('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1h&limit=26'),
+    settled('https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'),
+    settled('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol='+sym+'&period=5m&limit=6')
+   ]);
+   const funding=fundingMap.get(sym);
+   const row=coinMetrics(sym,ticker,funding,klines.ok?klines.data:[],oi.ok?oi.data:[],taker.ok?taker.data:[]);
+   row.sourceErrors=[!klines.ok?klines.error:null,!oi.ok?oi.error:null,!taker.ok?taker.error:null].filter(Boolean);
+   return row;
+  });
+  multiCoinRows=details.filter(x=>x&&!x.error);
+  const withEarly=multiCoinRows.filter(x=>x.early).length;
+  const withVolume=multiCoinRows.filter(x=>Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5).length;
+  $('multiScanned').textContent=multiCoinRows.length+'/'+universe.length;
+  $('multiEarly').textContent=String(withEarly);
+  $('multiVolume').textContent=String(withVolume);
+  renderMultiCoin();
+  multiLastScan=Date.now();
+  const apiErrors=multiCoinRows.reduce((n,x)=>n+x.sourceErrors.length,0);
+  $('multiCoinStatus').textContent='Updated '+new Date(multiLastScan).toLocaleTimeString()+' · '+multiCoinRows.length+'/'+universe.length+' coins · '+apiErrors+' per-symbol source errors';
+ }catch(error){
+  $('multiCoinStatus').textContent='Scan failed: '+error.message;
+  if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="11" class="small">Scanner could not load data. Press Scan Now to retry.</td></tr>';
+ }finally{
+  multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';
+ }
+}
+function selectCoin(symbol){
+ if(!/^[A-Z0-9]{5,20}$/.test(symbol))return;
+ $('symbol').value=symbol;
+ load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();
+ if(symbol.toLowerCase()!==aggSymbol)connectAggTrades();
+ if(symbol.toLowerCase()!==lastSymbol){liqs=[];renderLiq();connectLiq()}
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function loadTechnical(){
  const sym=$("symbol").value.trim().toUpperCase(),interval=$("techInterval").value;
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
  const [history,vwapHistory]=await Promise.all([
@@ -611,10 +810,15 @@ function connectLiq(){
 function renderLiq(){
  $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
-$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical()};
+$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin()};
 $('techInterval').onchange=loadTechnical;
-load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();
+$('multiScanBtn').onclick=loadMultiCoin;
+$('multiFilter').onchange=renderMultiCoin;
+$('multiSort').onchange=renderMultiCoin;
+$('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
+load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();
 setInterval(load,15*60*1000);
+setInterval(loadMultiCoin,5*60*1000);
 setInterval(loadPositioning,5*60*1000);
 setInterval(loadSweeps,60*1000);
 setInterval(loadTechnical,5*60*1000);
