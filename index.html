@@ -611,11 +611,13 @@ function connectLiq(){
 function renderLiq(){
  $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
-$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps()};
-load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();
+$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical()};
+$('techInterval').onchange=loadTechnical;
+load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();
 setInterval(load,15*60*1000);
 setInterval(loadPositioning,5*60*1000);
 setInterval(loadSweeps,60*1000);
+setInterval(loadTechnical,5*60*1000);
 setInterval(loadOrderBook,30*1000);
 setInterval(()=>{renderLiveFlow('spot');renderLiveFlow('futures')},1000);
 </script>
