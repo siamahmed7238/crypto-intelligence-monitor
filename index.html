@@ -65,8 +65,8 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  </div>
  <div class="table-wrap" style="overflow-x:auto;margin-top:12px">
   <table class="multi-table" style="min-width:1040px">
-   <thead><tr><th>Coin</th><th>Score</th><th>24H</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding</th><th>Taker B/S</th><th>Activity</th></tr></thead>
-   <tbody id="multiCoinRows"><tr><td colspan="11" class="small">Waiting for first scan…</td></tr></tbody>
+   <thead><tr><th>Coin</th><th>Score</th><th>Price</th><th>24H</th><th>24H Quote Vol</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding</th><th>Taker B/S</th><th>Activity</th></tr></thead>
+   <tbody id="multiCoinRows"><tr><td colspan="13" class="small">Waiting for first scan…</td></tr></tbody>
   </table>
  </div>
  <div class="note" style="margin-top:10px">Universe: highest 24H quote-volume eligible crypto USDT perpetuals, excluding stablecoin bases and non-crypto/TradFi contracts. Per-symbol 1H candles, OI history and 5m taker buy/sell history are collected in small batches. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce data quality.</div>
@@ -453,7 +453,7 @@ function coinMetrics(symbol,ticker,funding,klines,oiRows,takerRows){
  const fundingExtreme=Number.isFinite(fundingPct)&&Math.abs(fundingPct)>=.05;
  const takerBuy=Number.isFinite(takerRatio)&&takerRatio>=1.25;
  const takerSell=Number.isFinite(takerRatio)&&takerRatio<=.80;
- return {symbol,price:close,markPrice,change24,change1h,change4h,quoteVolume,volumeSpike,oi1h,oi4h,fundingPct,takerRatio,buy,sell,momentumScore,volumeScore,positioningScore,score,quality,early,oiSurge,fundingExtreme,takerBuy,takerSell};
+ return {symbol,price:Number(ticker.lastPrice),markPrice,change24,change1h,change4h,quoteVolume,volumeSpike,oi1h,oi4h,fundingPct,takerRatio,buy,sell,momentumScore,volumeScore,positioningScore,score,quality,early,oiSurge,fundingExtreme,takerBuy,takerSell};
 }
 function coinTag(label,kind){return '<span class="coin-tag '+kind+'">'+label+'</span>'}
 function renderMultiCoin(){
@@ -479,7 +479,7 @@ function renderMultiCoin(){
   if(x.fundingExtreme)tags.push(coinTag('FUNDING HOT','hot'));
   if(!tags.length)tags.push(coinTag('NORMAL',''));
   return '<tr><td><button type="button" class="coin-select" data-symbol="'+x.symbol+'">'+x.symbol+'</button><div class="small">Data '+Math.round(x.quality)+'%</div></td>'+
-   '<td class="multi-score '+scClass+'">'+sc+'</td><td>'+pctCell(x.change24)+'</td><td>'+pctCell(x.change1h)+'</td><td>'+pctCell(x.change4h)+'</td>'+
+   '<td class="multi-score '+scClass+'">'+sc+'</td><td>'+priceText(x.price)+'</td><td>'+pctCell(x.change24)+'</td><td>'+fmt(x.quoteVolume)+'</td><td>'+pctCell(x.change1h)+'</td><td>'+pctCell(x.change4h)+'</td>'+
    '<td>'+ratioCell(x.volumeSpike)+'</td><td>'+pctCell(x.oi1h)+'</td><td>'+pctCell(x.oi4h)+'</td><td>'+pctCell(x.fundingPct)+'</td><td>'+ratioCell(x.takerRatio)+'</td><td><div class="coin-tags">'+tags.join('')+'</div></td></tr>';
  }).join(''):'<tr><td colspan="11" class="small">No coins match this filter, or required data is not available.</td></tr>';
 }
