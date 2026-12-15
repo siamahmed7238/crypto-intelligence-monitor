@@ -34,6 +34,8 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 .coin-tag.hot{color:#f2c14e}.coin-tag.up{color:var(--green)}.coin-tag.down{color:var(--red)}
 @media(max-width:600px){#multiCoinPanel .row select{max-width:145px}}
 
+
+#alertRows{display:grid;gap:7px}.alert-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#121d2a}.alert-title{font-size:13px;font-weight:750}.alert-detail{font-size:11px;color:var(--muted);margin-top:3px}.alert-time{font-size:10px;color:var(--muted);white-space:nowrap}.alert-kind{font-size:10px;padding:3px 6px;border-radius:5px;background:#27364a;margin-right:5px}
 </style>
 </head>
 <body>
@@ -70,6 +72,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   </table>
  </div>
  <div class="note" style="margin-top:10px">Universe: highest 24H quote-volume eligible crypto USDT perpetuals, excluding stablecoin bases and non-crypto/TradFi contracts. Per-symbol 1H candles, OI history and 5m taker buy/sell history are collected in small batches. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce data quality.</div>
+</section>
+<section class="panel" id="alertEnginePanel">
+ <div class="row top">
+  <div><h2>Phase 6 · Intelligent Alert Engine</h2><div class="small" id="alertStatus">Waiting for first Multi-Coin scan…</div></div>
+  <div class="row"><button id="enableAlertsBtn" type="button">Enable browser alerts</button><button id="clearAlertsBtn" type="button">Clear</button></div>
+ </div>
+ <div class="grid" style="margin-top:10px">
+  <div class="metric"><div class="label">Alerts today</div><div class="value" id="alertCount">0</div></div>
+  <div class="metric"><div class="label">Active alert types</div><div class="value" id="alertTypes">0</div></div>
+ </div>
+ <div id="alertRows" style="margin-top:10px"><div class="small">No alerts yet. The engine evaluates new market scans.</div></div>
+ <div class="note" style="margin-top:10px">Rules: early momentum, 2x+ hourly volume, 1H OI surge, strong taker imbalance, extreme funding and high/low intelligence scores. Alerts use completed candle data where applicable. A 30-minute per-coin/type cooldown reduces repeats. Browser notifications work only while this page is active and permission is granted; this is not yet a cloud or 24/7 alert service.</div>
 </section>
 <section class="panel">
  <h2>Market Intelligence Score <span class="small">(experimental, not a trade signal)</span></h2>
@@ -525,6 +539,7 @@ async function loadMultiCoin(){
    return row;
   });
   multiCoinRows=details.filter(x=>x&&!x.error);
+  evaluateIntelligenceAlerts(multiCoinRows);
   const withEarly=multiCoinRows.filter(x=>x.early).length;
   const withVolume=multiCoinRows.filter(x=>Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5).length;
   $('multiScanned').textContent=multiCoinRows.length+'/'+universe.length;
@@ -541,6 +556,74 @@ async function loadMultiCoin(){
   multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';
  }
 }
+
+let alertHistory=[],alertCooldowns={},alertLastScanDate='';
+function loadAlertStorage(){
+ try{
+  const saved=JSON.parse(localStorage.getItem('btcIntelAlertsV1')||'{}');
+  alertHistory=Array.isArray(saved.history)?saved.history.slice(0,50):[];
+  alertCooldowns=saved.cooldowns&&typeof saved.cooldowns==='object'?saved.cooldowns:{};
+ }catch{alertHistory=[];alertCooldowns={}}
+ renderAlerts();
+}
+function saveAlertStorage(){
+ try{localStorage.setItem('btcIntelAlertsV1',JSON.stringify({history:alertHistory.slice(0,50),cooldowns:alertCooldowns}))}catch{}
+}
+function renderAlerts(){
+ const today=new Date().toDateString();
+ const todays=alertHistory.filter(x=>new Date(x.time).toDateString()===today);
+ $('alertCount').textContent=String(todays.length);
+ $('alertTypes').textContent=String(new Set(todays.map(x=>x.type)).size);
+ $('alertRows').innerHTML=alertHistory.length?alertHistory.slice(0,12).map(x=>
+  '<div class="alert-row"><div><div class="alert-title"><span class="alert-kind '+(x.level==='risk'?'down':'hot')+'">'+x.type+'</span>'+x.symbol+'</div><div class="alert-detail">'+x.detail+'</div></div><div class="alert-time">'+new Date(x.time).toLocaleTimeString()+'</div></div>'
+ ).join(''):'<div class="small">No alerts yet. The engine evaluates new market scans.</div>';
+}
+function alertRules(row){
+ const rules=[];
+ if(row.early)rules.push({type:'EARLY MOMENTUM',level:'signal',detail:'1H '+pctCell(row.change1h)+' · 4H '+pctCell(row.change4h)+' · Volume '+ratioCell(row.volumeSpike)});
+ if(Number.isFinite(row.volumeSpike)&&row.volumeSpike>=2)rules.push({type:'VOLUME SURGE',level:'signal',detail:'Last closed 1H volume is '+row.volumeSpike.toFixed(2)+'x its prior 24H hourly average'});
+ if(Number.isFinite(row.oi1h)&&row.oi1h>=1.5)rules.push({type:'OI SURGE',level:'signal',detail:'Open interest value increased '+pctCell(row.oi1h)+' over approximately 1H'});
+ if(Number.isFinite(row.takerRatio)&&row.takerRatio>=1.5)rules.push({type:'TAKER BUY PRESSURE',level:'signal',detail:'Buy/Sell taker ratio '+row.takerRatio.toFixed(2)+'x over the sampled 5m windows'});
+ if(Number.isFinite(row.takerRatio)&&row.takerRatio<=.67)rules.push({type:'TAKER SELL PRESSURE',level:'risk',detail:'Buy/Sell taker ratio '+row.takerRatio.toFixed(2)+'x over the sampled 5m windows'});
+ if(Number.isFinite(row.fundingPct)&&Math.abs(row.fundingPct)>=.05)rules.push({type:'EXTREME FUNDING',level:'risk',detail:'Funding '+pctCell(row.fundingPct)+' · crowded positioning risk may be elevated'});
+ if(Number.isFinite(row.score)&&row.score>=75&&row.quality>=66)rules.push({type:'HIGH INTELLIGENCE SCORE',level:'signal',detail:'Score '+row.score+'/100 · data quality '+Math.round(row.quality)+'%'});
+ if(Number.isFinite(row.score)&&row.score<=25&&row.quality>=66)rules.push({type:'LOW INTELLIGENCE SCORE',level:'risk',detail:'Score '+row.score+'/100 · bearish activity bias, not a trade signal'});
+ return rules;
+}
+function addIntelligenceAlert(row,rule){
+ const key=row.symbol+'|'+rule.type,now=Date.now(),last=Number(alertCooldowns[key]||0);
+ if(now-last<30*60*1000)return false;
+ alertCooldowns[key]=now;
+ const item={symbol:row.symbol,type:rule.type,level:rule.level,detail:rule.detail,time:new Date(now).toISOString()};
+ alertHistory.unshift(item);alertHistory=alertHistory.slice(0,50);
+ if('Notification' in window&&Notification.permission==='granted'){
+  try{new Notification(rule.type+' · '+row.symbol,{body:rule.detail,tag:key,renotify:false})}catch{}
+ }
+ return true;
+}
+function evaluateIntelligenceAlerts(rows){
+ if(!Array.isArray(rows)||!rows.length)return;
+ let created=0;
+ for(const row of rows){
+  if(!Number.isFinite(row.quality)||row.quality<50)continue;
+  for(const rule of alertRules(row)){if(addIntelligenceAlert(row,rule)){created++;if(created>=5)break}}
+  if(created>=5)break;
+ }
+ saveAlertStorage();renderAlerts();
+ $('alertStatus').textContent=created?created+' new alert(s) · '+new Date().toLocaleTimeString()+' · 30m cooldown':'Scan checked '+rows.length+' coins · no new threshold crossings';
+}
+async function enableBrowserAlerts(){
+ if(!('Notification' in window)){$('alertStatus').textContent='Browser notifications are not supported here';return}
+ try{
+  const permission=await Notification.requestPermission();
+  $('alertStatus').textContent=permission==='granted'?'Browser notifications enabled while this page is active':permission==='denied'?'Notifications blocked in browser settings':'Notification permission not granted';
+ }catch(error){$('alertStatus').textContent='Notification permission unavailable: '+error.message}
+}
+function clearIntelligenceAlerts(){
+ alertHistory=[];alertCooldowns={};saveAlertStorage();renderAlerts();
+ $('alertStatus').textContent='Alert history and cooldowns cleared';
+}
+
 function selectCoin(symbol){
  if(!/^[A-Z0-9]{5,20}$/.test(symbol))return;
  $('symbol').value=symbol;
@@ -814,10 +897,12 @@ function renderLiq(){
 $('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin()};
 $('techInterval').onchange=loadTechnical;
 $('multiScanBtn').onclick=loadMultiCoin;
+$('enableAlertsBtn').onclick=enableBrowserAlerts;
+$('clearAlertsBtn').onclick=clearIntelligenceAlerts;
 $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
-load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();
+loadAlertStorage();load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();
 setInterval(load,15*60*1000);
 setInterval(loadMultiCoin,5*60*1000);
 setInterval(loadPositioning,5*60*1000);
