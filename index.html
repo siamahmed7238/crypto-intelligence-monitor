@@ -120,7 +120,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
-<section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · USDⓈ-M Futures</h2><div class="row"><label class="label" for="techInterval">Timeframe</label><select id="techInterval" aria-label="Technical timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h" selected>1H</option><option value="4h">4H</option><option value="1d">1D</option></select></div></div>
+<section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · Bybit Linear Futures</h2><div class="row"><label class="label" for="techInterval">Timeframe</label><select id="techInterval" aria-label="Technical timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h" selected>1H</option><option value="4h">4H</option><option value="1d">1D</option></select></div></div>
  <div class="grid">
   <div class="metric"><div class="label">EMA Alignment</div><div class="value" id="emaAlignment">--</div><div class="small" id="emaAlignmentNote">Loading EMA data…</div></div>
   <div class="metric"><div class="label">RSI (14)</div><div class="value" id="rsiValue">--</div><div class="small" id="rsiNote">Loading momentum…</div></div>
@@ -272,12 +272,13 @@ function renderStreamTelemetry(stream,stateId,noteId){
  const evidence=stream?.connectionEvidence||'No heartbeat evidence',uptime=Number(stream?.totalUptimeSec||stream?.uptimeSec||0);
  const symbolGaps=Object.entries(stream?.symbols||{}).map(([symbol,x])=>symbol+' '+Number(x.gapCount||0)+' gaps').join(' · ');
  note.textContent=evidence+' · current session '+durationText(stream?.uptimeSec)+' · cumulative observed uptime '+durationText(uptime)+
-  ' · last message '+durationText(stream?.lastMessageAgeSec)+' ago · last trade '+durationText(stream?.lastTradeAgeSec)+' ago · reconnects '+
-  Number(stream?.reconnectCount||0)+(symbolGaps?' · '+symbolGaps:'');
+  ' · last message '+durationText(stream?.lastMessageAgeSec)+' ago · trade activity '+String(stream?.tradeActivity||'not separately classified')+
+  ' · last trade '+durationText(stream?.lastTradeAgeSec)+' ago · reconnects '+Number(stream?.reconnectCount||0)+
+  (stream?.lastClose?' · last close '+stream.lastClose:'')+(symbolGaps?' · '+symbolGaps:'');
 }
 async function refreshCollectorStatus(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/status');
- if(!r.ok||r.data?.ok!==true){if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||r.data?.error||'invalid response');return;}
+ if(!r.ok||!r.data||typeof r.data.connections!=='object'){if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||r.data?.error||'missing connections telemetry');return;}
  const d=r.data,con=d.connections||{},spot=con.spot||{},linear=con.linear||{};
  renderStreamTelemetry(spot,'collectorSpotState','collectorSpotNote');renderStreamTelemetry(linear,'collectorLinearState','collectorLinearNote');
  const reconnects=Number(spot.reconnectCount||0)+Number(linear.reconnectCount||0),gaps=Number(spot.gapCount||0)+Number(linear.gapCount||0);
@@ -314,7 +315,13 @@ const flowState={
  spot:{rows:[],head:0,net:0,buy:0,sell:0,count:0},
  futures:{rows:[],head:0,net:0,buy:0,sell:0,count:0}
 };
-async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function get(url){
+ const response=await fetch(url),raw=await response.text();let payload=null;
+ try{payload=raw?JSON.parse(raw):null}catch{}
+ if(!response.ok)throw Error(payload?.error||payload?.message||('HTTP '+response.status+' · '+raw.slice(0,180)));
+ if(!payload||typeof payload!=='object')throw Error('Invalid JSON response from '+url);
+ return payload;
+}
 async function settled(url){try{return {ok:true,data:await get(url)}}catch(error){return {ok:false,error:error.message}}}
 function cvd(klines,count){
  if(!Array.isArray(klines)||klines.length<count)return NaN;
@@ -492,6 +499,11 @@ function pctCell(v){return Number.isFinite(v)?(v>=0?'+':'')+v.toFixed(2)+'%':'--
 function ratioCell(v){return Number.isFinite(v)?v.toFixed(2)+'x':'--'}
 function scoreFromSignal(v){return Number.isFinite(v)?Math.round(50+50*clamp(v,-1,1)):NaN}
 
+function coinTag(label,tone=''){
+ const safe=String(label).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const allowed=['hot','up','down'].includes(tone)?tone:'';
+ return '<span class="coin-tag '+allowed+'">'+safe+'</span>';
+}
 function renderMultiCoin(){
  const filter=$('multiFilter').value,sort=$('multiSort').value;
  let rows=multiCoinRows.slice();
@@ -656,10 +668,10 @@ async function loadTechnical(){
   settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval=5m&limit=288")
  ]);
  if($("symbol").value.trim().toUpperCase()!==sym)return;
- if(!history.ok||!Array.isArray(history.data)){
-  $("technicalUpdated").textContent="Technical source unavailable · "+(history.error||"Invalid candle data");return;
+ if(!history.ok||history.data?.ok!==true||!Array.isArray(history.data.data)){
+  $("technicalUpdated").textContent="Technical source unavailable · "+(history.error||history.data?.error||"Invalid Bybit candle payload");return;
  }
- const rows=history.data,lastClosed=rows.length-2;
+ const rows=history.data.data,lastClosed=rows.length-2;
  if(lastClosed<205){$("technicalUpdated").textContent="Insufficient candles for EMA 200 · received "+rows.length;return;}
  const closed=rows.slice(0,lastClosed+1);
  const closes=closed.map(k=>Number(k[4])),highs=closed.map(k=>Number(k[2])),lows=closed.map(k=>Number(k[3]));
@@ -680,10 +692,10 @@ async function loadTechnical(){
  $("rsiNote").textContent="RSI 14 · "+rsiState;
  $("macdHistogram").textContent=priceText(macdHist);color($("macdHistogram"),macdHist);
  $("macdNote").textContent="MACD "+priceText(macdLine)+" · Signal "+priceText(macdSignal)+" · "+(macdHist>0?"Positive histogram":macdHist<0?"Negative histogram":"Flat");
- if(!vwapHistory.ok||!Array.isArray(vwapHistory.data)||vwapHistory.data.length<12){
-  $("vwap24").textContent="Unavailable";$("vwapNote").textContent=vwapHistory.error||"Not enough 5m candles";
+ if(!vwapHistory.ok||vwapHistory.data?.ok!==true||!Array.isArray(vwapHistory.data.data)||vwapHistory.data.data.length<12){
+  $("vwap24").textContent="Unavailable";$("vwapNote").textContent=vwapHistory.error||vwapHistory.data?.error||"Not enough Bybit 5m candles";
  }else{
-  const vrows=vwapHistory.data.slice(0,-1);let pv=0,vol=0;
+  const vrows=vwapHistory.data.data.slice(0,-1);let pv=0,vol=0;
   for(const k of vrows){const h=Number(k[2]),l=Number(k[3]),cl=Number(k[4]),v=Number(k[5]);if([h,l,cl,v].every(Number.isFinite)){pv+=((h+l+cl)/3)*v;vol+=v;}}
   const vwap=vol>0?pv/vol:NaN,delta=Number.isFinite(vwap)?(price-vwap)/vwap*100:NaN;
   $("vwap24").textContent=priceText(vwap);color($("vwap24"),delta);
@@ -846,11 +858,22 @@ async function load(){
   const oiParts=[o1,o4,o1d].filter(Number.isFinite);let posRaw=NaN;
   if(Number.isFinite(priceChange)&&oiParts.length){const oiAvg=oiParts.reduce((a,b)=>a+b,0)/oiParts.length;posRaw=oiAvg>0?Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.min(1,Math.abs(oiAvg)/2):0;}
   const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN,fund=tick?Number(tick.fundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
-  setMetric('oi1',o1,'Bybit V5 historical OI · 1H',pct);setMetric('oi4',o4,'Bybit V5 historical OI · 4H',pct);setMetric('oi1d',o1d,'Bybit V5 historical OI · rolling 24H',pct);
+  const oiApiError=workerOiResult.error||workerOiResult.data?.error||workerOiResult.data?.message||'Bybit V5 historical OI returned no usable samples';
+  const setOiMetric=(id,key,value,label)=>{
+   if(Number.isFinite(value)){setMetric(id,value,label,pct);return;}
+   $(id).textContent='--';$(id).className='value yellow';
+   const reason=workerOiChanges[key]?.reason||oiApiError;
+   $(id+'n').textContent=('Unavailable · '+String(reason)).slice(0,220);
+  };
+  setOiMetric('oi1','1h',o1,'Bybit V5 historical OI · 1H');
+  setOiMetric('oi4','4h',o4,'Bybit V5 historical OI · 4H');
+  setOiMetric('oi1d','24h',o1d,'Bybit V5 historical OI · rolling 24H');
   $('funding').textContent=pct(fund);color($('funding'),fund);
   const validRows=(r,min,maxAgeMs)=>{
-   if(!r.ok||!Array.isArray(r.data)||r.data.length<min||!r.data.every(k=>Array.isArray(k)&&k.length>=8&&[0,2,3,4,5,7].every(i=>Number.isFinite(Number(k[i])))))return false;
-   const latestTs=Math.max(...r.data.map(k=>Number(k[0]))),age=Date.now()-latestTs;return Number.isFinite(latestTs)&&age>=-30000&&age<=maxAgeMs;
+   const rows=r?.data?.ok===true?r.data.data:null;
+   if(!r.ok||!Array.isArray(rows)||rows.length<min||!rows.every(k=>Array.isArray(k)&&k.length>=8&&[0,2,3,4,5,7].every(i=>Number.isFinite(Number(k[i])))))return false;
+   const latestTs=Math.max(...rows.map(k=>Number(k[0]))),age=Date.now()-latestTs;
+   return Number.isFinite(latestTs)&&age>=-30000&&age<=maxAgeMs;
   };
   setCoreSourceHealth('spot_1m',validRows(data.spot,240,3*60*1000));setCoreSourceHealth('futures_1m',validRows(data.futures,240,3*60*1000));
   setCoreSourceHealth('spot_1d',validRows(data.spot1d,1,26*60*60*1000));setCoreSourceHealth('futures_1d',validRows(data.futures1d,1,26*60*60*1000));
