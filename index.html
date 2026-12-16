@@ -102,16 +102,16 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  </div>
  <div class="note" style="margin-top:10px">Real-time aggregate trades, classified by taker side. Positive = aggressive buys; negative = aggressive sells. Rolling five-minute window; resets when the page is refreshed or the symbol changes.</div>
 </section>
-<section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
- <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
- <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
- <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Loading</div></div>
-</div></section>
-<section class="panel"><h2>Futures CVD · Binance USDⓈ-M</h2><div class="grid">
- <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Loading</div></div>
- <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Loading</div></div>
- <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Loading</div></div>
-</div></section>
+<section class="panel"><h2>Spot CVD · Bybit Spot</h2><div class="grid">
+ <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Waiting for persistent Bybit server CVD</div></div>
+ <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Waiting for persistent Bybit server CVD</div></div>
+ <div class="metric"><div class="label">1D rolling (24H) net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
+</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. History starts when the server collector was activated; older trades are not backfilled. During initial collection, 1H, 4H and 1D totals may match because the same available trades fall inside all three windows. Active trade minutes and elapsed history span are shown separately.</div></section>
+<section class="panel"><h2>Futures CVD · Bybit Linear Perpetual</h2><div class="grid">
+ <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Waiting for persistent Bybit server CVD</div></div>
+ <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
+ <div class="metric"><div class="label">1D rolling (24H) net taker flow</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Waiting for persistent Bybit server CVD</div></div>
+</div><div class="note">Rolling Bybit public-trade CVD; minute-bucket precision. The 1D card represents a rolling 24-hour window, not the current calendar day.</div></section>
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
  <div class="metric"><div class="label">4H change</div><div class="value" id="oi4">--</div><div class="small" id="oi4n">Loading</div></div>
@@ -190,19 +190,30 @@ async function refreshBackendFlow(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^(BTC|ETH)USDT$/.test(sym))return;
  const r=await settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym));
- if(!r.ok||!r.data?.ok)return;
+ if(!r.ok||!r.data?.ok){
+  for(const id of ['spot1','spot4','spot1d','fut1','fut4','fut1d']){
+   if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';
+  }
+  return;
+ }
  const markets=r.data.markets||{};
- const apply=(id,x,label)=>{
-  if(!x||!Number.isFinite(Number(x.netUsd))||Number(x.trades)<=0)return;
-  const coverage=Number(x.coveragePct)||0;
-  setMetric(id,Number(x.netUsd),'Persistent Bybit trade CVD · '+coverage.toFixed(1)+'% coverage · '+Number(x.trades).toLocaleString()+' trades'+(x.complete?' · sample complete':' · accumulating'));
+ const describeWindow=x=>{
+  const span=Number(x.historySpanPct)||0;
+  const active=Number(x.activeTradeMinutes)||0;
+  const expected=Number(x.expectedMinutes)||0;
+  const trades=Number(x.trades)||0;
+  return 'Bybit · history span '+span.toFixed(1)+'% since collector start · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · rolling';
+ };
+ const apply=(id,x)=>{
+  if(!x||!Number.isFinite(Number(x.netUsd)))return;
+  setMetric(id,Number(x.netUsd),describeWindow(x));
  };
  const s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
- apply('spot1',s['1h'],'Spot 1h');apply('spot4',s['4h'],'Spot 4h');apply('spot1d',s['24h'],'Spot 24h');
- apply('fut1',f['1h'],'Futures 1h');apply('fut4',f['4h'],'Futures 4h');apply('fut1d',f['24h'],'Futures 24h');
+ apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);
+ apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
  const s5=s['30m'],f5=f['30m'];
- if($('liveSpotFlowNote')&&s5)$('liveSpotFlowNote').textContent='Server CVD 30m coverage '+s5.coveragePct+'% · '+s5.trades+' trades';
- if($('liveFuturesFlowNote')&&f5)$('liveFuturesFlowNote').textContent='Server CVD 30m coverage '+f5.coveragePct+'% · '+f5.trades+' trades';
+ if($('liveSpotFlowNote')&&s5)$('liveSpotFlowNote').textContent=describeWindow(s5);
+ if($('liveFuturesFlowNote')&&f5)$('liveFuturesFlowNote').textContent=describeWindow(f5);
 }
 async function refreshBackendLiquidations(){
  const sym=$('symbol').value.trim().toUpperCase();
@@ -241,7 +252,7 @@ async function refreshBackendPositioning(){
   if(x&&Number(x.trades)>0){
    const buy=Number(x.buyQty),sell=Number(x.sellQty),ratio=sell>0?buy/sell:NaN;
    $('takerRatio30').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';color($('takerRatio30'),ratio>1?1:ratio<1?-1:0);
-   $('takerRatioNote').textContent='Bybit Futures aggressor flow · '+x.coveragePct+'% coverage';
+   $('takerRatioNote').textContent='Bybit Futures aggressor flow · '+Number(x.activeTradeMinutes||0)+' active trade minutes of '+Number(x.expectedMinutes||0)+' in rolling 30m';
    $('takerBuy30').textContent=baseVol(buy);$('takerSell30').textContent=baseVol(sell);
   }
  }
@@ -938,8 +949,6 @@ async function load(){
   ]);
   const data=Object.fromEntries(results);
   const sp=data.spot.ok?data.spot.data:null,fu=data.futures.ok?data.futures.data:null;
-  const s1=sp?cvd(sp,60):NaN,s4=sp?cvd(sp,240):NaN,f1=fu?cvd(fu,60):NaN,f4=fu?cvd(fu,240):NaN;
-  const s1d=data.spot1d.ok?cvd(data.spot1d.data,1):NaN,f1d=data.futures1d.ok?cvd(data.futures1d.data,1):NaN;
   const workerOiAsset=workerOiResult.ok?workerOiResult.data?.assets?.[sym]:null;
   const workerOiChanges=workerOiAsset?.changes||{};
   const bybitOi1=workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
@@ -965,8 +974,6 @@ async function load(){
   }
   const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
   const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
-  setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');setMetric('spot1d',s1d,'Daily candle taker-flow estimate · USDT');
-  setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');setMetric('fut1d',f1d,'Daily candle taker-flow estimate · USDT');
   setMetric('oi1',o1,Number.isFinite(bybitOi1)?'Bybit historical OI size · 1H':'Binance historical OI fallback · 1H',pct);
   setMetric('oi4',o4,Number.isFinite(bybitOi4)?'Bybit historical OI size · 4H':'Binance historical OI fallback · 4H',pct);
   setMetric('oi1d',o1d,Number.isFinite(bybitOi24)?'Bybit historical OI size · 24H':'Binance historical OI fallback · 1D',pct);
