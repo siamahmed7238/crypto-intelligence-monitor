@@ -167,6 +167,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <footer>Public Binance market endpoints only; no Binance login, API key, order placement or account access. CVD here is an estimate from candle taker-buy quote volume: 2 × taker-buy quote volume − total quote volume. Data may be delayed, incomplete or unavailable due to network/API restrictions. Liquidation stream reports only observed events; Binance does not provide a public predictive liquidation heatmap endpoint. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
+const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
 const fmt=n=>{if(!Number.isFinite(n))return '--';const a=Math.abs(n);const v=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(2)+'K':a.toFixed(2);return (n<0?'-':'')+'$'+v};
 const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
@@ -820,12 +821,22 @@ async function load(){
   ['ticker','https://fapi.binance.com/fapi/v1/ticker/24hr?symbol='+sym]
  ];
  try{
-  const results=await Promise.all(urls.map(async ([key,url])=>[key,await settled(url)]));
+  const [results,workerOiResult]=await Promise.all([
+   Promise.all(urls.map(async ([key,url])=>[key,await settled(url)])),
+   settled(CRYPTO_WORKER_API+'/oi-history')
+  ]);
   const data=Object.fromEntries(results);
   const sp=data.spot.ok?data.spot.data:null,fu=data.futures.ok?data.futures.data:null;
   const s1=sp?cvd(sp,60):NaN,s4=sp?cvd(sp,240):NaN,f1=fu?cvd(fu,60):NaN,f4=fu?cvd(fu,240):NaN;
   const s1d=data.spot1d.ok?cvd(data.spot1d.data,1):NaN,f1d=data.futures1d.ok?cvd(data.futures1d.data,1):NaN;
-  const o1=data.oi1.ok?oiChange(data.oi1.data):NaN,o4=data.oi4.ok?oiChange(data.oi4.data):NaN,o1d=data.oi1d.ok?oiChange(data.oi1d.data):NaN;
+  const workerOiAsset=workerOiResult.ok?workerOiResult.data?.assets?.[sym]:null;
+  const workerOiChanges=workerOiAsset?.changes||{};
+  const bybitOi1=workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
+  const bybitOi4=workerOiChanges['4h']?.available?Number(workerOiChanges['4h'].changePercent):NaN;
+  const bybitOi24=workerOiChanges['24h']?.available?Number(workerOiChanges['24h'].changePercent):NaN;
+  const o1=Number.isFinite(bybitOi1)?bybitOi1:(data.oi1.ok?oiChange(data.oi1.data):NaN);
+  const o4=Number.isFinite(bybitOi4)?bybitOi4:(data.oi4.ok?oiChange(data.oi4.data):NaN);
+  const o1d=Number.isFinite(bybitOi24)?bybitOi24:(data.oi1d.ok?oiChange(data.oi1d.data):NaN);
   const flowParts=[
    {v:sp?flowImbalance(sp,60):NaN,w:1.2},{v:sp?flowImbalance(sp,240):NaN,w:1.5},{v:data.spot1d.ok?flowImbalance(data.spot1d.data,1):NaN,w:1.8},
    {v:fu?flowImbalance(fu,60):NaN,w:1},{v:fu?flowImbalance(fu,240):NaN,w:1.2},{v:data.futures1d.ok?flowImbalance(data.futures1d.data,1):NaN,w:1.5}
@@ -845,7 +856,9 @@ async function load(){
   const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
   setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');setMetric('spot1d',s1d,'Daily candle taker-flow estimate · USDT');
   setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');setMetric('fut1d',f1d,'Daily candle taker-flow estimate · USDT');
-  setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);setMetric('oi1d',o1d,'Daily open interest notional change',pct);
+  setMetric('oi1',o1,Number.isFinite(bybitOi1)?'Bybit historical OI size · 1H':'Binance historical OI fallback · 1H',pct);
+  setMetric('oi4',o4,Number.isFinite(bybitOi4)?'Bybit historical OI size · 4H':'Binance historical OI fallback · 4H',pct);
+  setMetric('oi1d',o1d,Number.isFinite(bybitOi24)?'Bybit historical OI size · 24H':'Binance historical OI fallback · 1D',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
   const validSources=results.filter(([,r])=>r.ok).length;
   const quality=Math.round(validSources/urls.length*100);
@@ -876,7 +889,9 @@ async function load(){
    $('reason').textContent='No valid directional inputs are available. Score is withheld rather than guessing.';
   }
   const failed=results.filter(([,r])=>!r.ok).map(([k,r])=>k+': '+r.error);
-  $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):' · All REST sources responded');
+  const workerOiPeriods=[bybitOi1,bybitOi4,bybitOi24].filter(Number.isFinite).length;
+  const oiSourceNote=workerOiPeriods?' · Bybit OI history '+workerOiPeriods+'/3 periods':' · Binance OI history fallback';
+  $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):' · All REST sources responded')+oiSourceNote;
   $('conn').textContent=failed.length?'REST partially connected':'REST data connected';$('conn').className='status '+(failed.length?'yellow':'green');
   lastData={sym};
  }catch(e){$('conn').textContent='Unexpected processing error';$('conn').className='status red';$('updated').textContent=e.message+' — other data sources may still be available on the next refresh.'}
