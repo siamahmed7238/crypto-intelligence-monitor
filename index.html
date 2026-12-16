@@ -141,6 +141,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Taker Buy/Sell Ratio · 30m</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
   <div class="metric"><div class="label">Taker Buy Volume · 30m</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
   <div class="metric"><div class="label">Taker Sell Volume · 30m</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
+  <div class="metric"><div class="label">Positioning Risk Signal</div><div class="value" id="positioningSignal">--</div><div class="small" id="positioningSignalNote">Waiting for backend positioning context…</div></div>
  </div>
  <div class="small" id="positioningUpdated">Positioning data not updated yet.</div>
  <div class="note" style="margin-top:8px">Global ratio counts all accounts; it does not reveal whale identity, position size or prove market direction. Top-Trader-only account/position endpoints require an API key on Binance's documented API; never place a secret key in this public GitHub Pages code. A secure backend is needed for those metrics.</div>
@@ -161,13 +162,115 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="small" id="sweepUpdated">Sweep scan not updated yet.</div>
  <div class="note" style="margin-top:8px">Heuristic: scans the last 6 closed 5-minute candles for a wick beyond the previous 20-candle high/low followed by a close back inside the prior range. Volume versus the previous 20 candles is shown as context, not used as a guaranteed confirmation. Sweeps can fail or reverse again.</div>
 </section>
-<section class="panel"><h2>Liquidation Clusters · Observed Binance liquidations</h2><div class="note">This is a live tape of actual forced orders grouped by execution price. It is NOT a predictive liquidation heatmap or a map of positions waiting to be liquidated.</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
+<section class="panel"><h2>Liquidation Events · Bybit server collector</h2><div class="note">Persistent server-side feed of observed Bybit forced liquidations for BTCUSDT and ETHUSDT. This is not a predictive liquidation heatmap and does not represent total-market liquidations.</div><div class="small" id="collectorStatus">Collector status: checking…</div><div class="small" id="liqStatus">Waiting for server-side liquidation data…</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
 </main>
-<footer>Public Binance market endpoints only; no Binance login, API key, order placement or account access. CVD here is an estimate from candle taker-buy quote volume: 2 × taker-buy quote volume − total quote volume. Data may be delayed, incomplete or unavailable due to network/API restrictions. Liquidation stream reports only observed events; Binance does not provide a public predictive liquidation heatmap endpoint. Not financial advice.</footer>
+<footer>Public market data only; no exchange login, API key or order placement. Persistent CVD and liquidation collection is sourced from Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; it starts with collector activation, so historical coverage builds over time and gaps are shown. OI, global account-ratio positioning and 5m sweep snapshots use Bybit V5 with Binance fallback where available. Liquidation events are Bybit-only observed forced orders, not total-market liquidation volume or a predictive heatmap. Global account ratio is not whale or institutional identity. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
+
+let backendCollectorStarted=false;
+function renderBackendSweep(type,scan){
+ const id=type==='spot'?'spotSweep':'futuresSweep';
+ const note=$(type==='spot'?'spotSweepNote':'futuresSweepNote');
+ const el=$(id);
+ if(!scan||!scan.available){el.textContent='Unavailable';el.className='value yellow';note.textContent=scan?.error||'Backend sweep snapshot unavailable';return;}
+ if(scan.type==='No recent sweep'){el.textContent='No recent sweep';el.className='value yellow';note.textContent='No wick-and-reclaim event in the latest 6 closed 5m candles';return;}
+ el.textContent=scan.type;
+ el.className='value '+(scan.bullish&&scan.bearish?'yellow':scan.bullish?'green':'red');
+ const age=Number.isFinite(Number(scan.candleTime))?Math.max(0,Math.round((Date.now()-Number(scan.candleTime))/60000))+'m ago':'time n/a';
+ const vol=Number.isFinite(Number(scan.volumeMultiple))?' · Volume '+Number(scan.volumeMultiple).toFixed(2)+'× avg':'';
+ const detail=scan.bullish&&scan.bearish?'Both sides swept · High '+Number(scan.high).toLocaleString()+' · Low '+Number(scan.low).toLocaleString():
+  scan.bullish?'Low swept below '+Number(scan.priorLow).toLocaleString()+' then closed above · close '+Number(scan.close).toLocaleString():
+  'High swept above '+Number(scan.priorHigh).toLocaleString()+' then closed below · close '+Number(scan.close).toLocaleString();
+ note.textContent=detail+' · '+age+vol+' · Bybit 5m';
+}
+async function refreshBackendFlow(){
+ const sym=$('symbol').value.trim().toUpperCase();
+ if(!/^(BTC|ETH)USDT$/.test(sym))return;
+ const r=await settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym));
+ if(!r.ok||!r.data?.ok)return;
+ const markets=r.data.markets||{};
+ const apply=(id,x,label)=>{
+  if(!x||!Number.isFinite(Number(x.netUsd))||Number(x.trades)<=0)return;
+  const coverage=Number(x.coveragePct)||0;
+  setMetric(id,Number(x.netUsd),'Persistent Bybit trade CVD · '+coverage.toFixed(1)+'% coverage · '+Number(x.trades).toLocaleString()+' trades'+(x.complete?' · sample complete':' · accumulating'));
+ };
+ const s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
+ apply('spot1',s['1h'],'Spot 1h');apply('spot4',s['4h'],'Spot 4h');apply('spot1d',s['24h'],'Spot 24h');
+ apply('fut1',f['1h'],'Futures 1h');apply('fut4',f['4h'],'Futures 4h');apply('fut1d',f['24h'],'Futures 24h');
+ const s5=s['30m'],f5=f['30m'];
+ if($('liveSpotFlowNote')&&s5)$('liveSpotFlowNote').textContent='Server CVD 30m coverage '+s5.coveragePct+'% · '+s5.trades+' trades';
+ if($('liveFuturesFlowNote')&&f5)$('liveFuturesFlowNote').textContent='Server CVD 30m coverage '+f5.coveragePct+'% · '+f5.trades+' trades';
+}
+async function refreshBackendLiquidations(){
+ const sym=$('symbol').value.trim().toUpperCase();
+ if(!/^(BTC|ETH)USDT$/.test(sym))return;
+ const r=await settled(CRYPTO_WORKER_API+'/liquidations?symbol='+encodeURIComponent(sym)+'&limit=50');
+ if(!r.ok||!r.data?.ok){if($('liqStatus'))$('liqStatus').textContent='Server liquidation feed unavailable · '+(r.error||'waiting for collector');return;}
+ const d=r.data,summary=d.summary||{};
+ liqs=(d.events||[]).map(x=>({
+  time:new Date(Number(x.ts)).toLocaleTimeString(),
+  side:x.liquidatedSide==='Long'?'SELL':'BUY',
+  price:Number(x.price),qty:Number(x.size),usd:Number(x.notional_usd)
+ })).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.usd));
+ renderLiq();
+ if($('liqStatus'))$('liqStatus').textContent='Bybit server feed · 24h: Long liquidated '+fmt(Number(summary.longLiquidatedUsd)||0)+' ('+(summary.longLiquidatedEvents||0)+') · Short liquidated '+fmt(Number(summary.shortLiquidatedUsd)||0)+' ('+(summary.shortLiquidatedEvents||0)+') · '+liqs.length+' recent events shown';
+}
+async function refreshBackendPositioning(){
+ const sym=$('symbol').value.trim().toUpperCase();
+ if(!/^(BTC|ETH)USDT$/.test(sym))return;
+ const [latest,flow,signal]=await Promise.all([
+  settled(CRYPTO_WORKER_API+'/latest'),
+  settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym)),
+  settled(CRYPTO_WORKER_API+'/market-intelligence?symbol='+encodeURIComponent(sym))
+ ]);
+ if(latest.ok){
+  const ratio=latest.data?.assets?.[sym]?.accountRatio;
+  if(ratio&&Number.isFinite(Number(ratio.buyRatio))&&Number.isFinite(Number(ratio.sellRatio))){
+   const long=Number(ratio.buyRatio),short=Number(ratio.sellRatio),ls=short>0?long/short:NaN;
+   $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
+   $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
+   $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
+   $('globalLSNote').textContent='Bybit global account ratio · '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
+  }
+ }
+ if(flow.ok&&flow.data?.ok){
+  const x=flow.data.markets?.futures?.intervals?.['30m'];
+  if(x&&Number(x.trades)>0){
+   const buy=Number(x.buyQty),sell=Number(x.sellQty),ratio=sell>0?buy/sell:NaN;
+   $('takerRatio30').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';color($('takerRatio30'),ratio>1?1:ratio<1?-1:0);
+   $('takerRatioNote').textContent='Bybit Futures aggressor flow · '+x.coveragePct+'% coverage';
+   $('takerBuy30').textContent=baseVol(buy);$('takerSell30').textContent=baseVol(sell);
+  }
+ }
+ if(signal.ok&&signal.data?.ok){
+  const d=signal.data;
+  $('positioningSignal').textContent=d.crowding||'Mixed';
+  $('positioningSignal').className='value '+(String(d.crowding||'').includes('risk')?'yellow':'');
+  $('positioningSignalNote').textContent=(d.crowdingReason||'')+' · Flow: '+(d.flowAlignment||'Incomplete');
+ }
+ if($('positioningUpdated'))$('positioningUpdated').textContent='Backend refresh '+new Date().toLocaleTimeString()+' · '+sym+' · Bybit public account ratio and trade flow';
+}
+async function refreshCollectorStatus(){
+ const r=await settled(CRYPTO_WORKER_API+'/collector/status');
+ if(!r.ok||!r.data){if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||'');return;}
+ const con=r.data.connections||{},spot=!!con.spot?.connected,linear=!!con.linear?.connected;
+ if($('collectorStatus'))$('collectorStatus').textContent='Server collector: Spot '+(spot?'connected':'disconnected')+' · Linear '+(linear?'connected':'disconnected')+
+  (r.data.lastMessageAt?' · Last trade message '+new Date(Number(r.data.lastMessageAt)).toLocaleTimeString():' · waiting for first trade message');
+}
+async function startBackendCollector(){
+ const r=await settled(CRYPTO_WORKER_API+'/collector/start');
+ if(r.ok&&r.data?.ok){
+  backendCollectorStarted=true;
+  if($('collectorStatus'))$('collectorStatus').textContent='Collector start accepted · Bybit Spot and Linear streams initializing…';
+  await Promise.all([refreshCollectorStatus(),refreshBackendFlow(),refreshBackendLiquidations(),refreshBackendPositioning()]);
+ }else{
+  if($('collectorStatus'))$('collectorStatus').textContent='Collector start failed · '+(r.error||r.data?.errors?.join(' · ')||'unavailable')+' · Cron will retry every 15m';
+ }
+}
+
 const fmt=n=>{if(!Number.isFinite(n))return '--';const a=Math.abs(n);const v=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(2)+'K':a.toFixed(2);return (n<0?'-':'')+'$'+v};
 const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
@@ -775,6 +878,14 @@ function renderSweep(type,result){
 async function loadSweeps(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
+ const backend=await settled(CRYPTO_WORKER_API+'/sweeps?symbol='+encodeURIComponent(sym));
+ const backendAsset=backend.ok?backend.data?.assets?.[sym]:null;
+ if(backendAsset?.spot?.available&&backendAsset?.futures?.available){
+  renderBackendSweep('spot',backendAsset.spot);
+  renderBackendSweep('futures',backendAsset.futures);
+  $('sweepUpdated').textContent='Backend snapshot '+new Date(backend.data.collectedAt).toLocaleTimeString()+' · '+sym+' · Bybit 5m Spot/Futures';
+  return;
+ }
  const [spot,futures]=await Promise.all([
   settled('https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=5m&limit=100'),
   settled('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=5m&limit=100')
@@ -917,7 +1028,7 @@ $('clearAlertsBtn').onclick=clearIntelligenceAlerts;
 $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
-loadAlertStorage();load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();
+loadAlertStorage();load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
 setInterval(loadMultiCoin,5*60*1000);
 setInterval(loadPositioning,5*60*1000);
@@ -925,5 +1036,9 @@ setInterval(loadSweeps,60*1000);
 setInterval(loadTechnical,5*60*1000);
 setInterval(loadOrderBook,30*1000);
 setInterval(()=>{renderLiveFlow('spot');renderLiveFlow('futures')},1000);
+setInterval(refreshBackendFlow,15000);
+setInterval(refreshBackendLiquidations,20000);
+setInterval(refreshBackendPositioning,60000);
+setInterval(refreshCollectorStatus,30000);
 </script>
 </body></html>
