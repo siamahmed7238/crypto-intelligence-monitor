@@ -76,14 +76,14 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <section class="panel" id="alertEnginePanel">
  <div class="row top">
   <div><h2>Phase 6 · Intelligent Alert Engine</h2><div class="small" id="alertStatus">Waiting for first Multi-Coin scan…</div></div>
-  <div class="row"><button id="enableAlertsBtn" type="button">Enable browser alerts</button><button id="clearAlertsBtn" type="button">Clear</button></div>
+  <div class="row"><button id="enableAlertsBtn" type="button">Enable browser alerts</button><button id="clearAlertsBtn" type="button">Clear local</button></div>
  </div>
  <div class="grid" style="margin-top:10px">
   <div class="metric"><div class="label">Alerts today</div><div class="value" id="alertCount">0</div></div>
   <div class="metric"><div class="label">Active alert types</div><div class="value" id="alertTypes">0</div></div>
  </div>
  <div id="alertRows" style="margin-top:10px"><div class="small">No alerts yet. The engine evaluates new market scans.</div></div>
- <div class="note" style="margin-top:10px">Rules: early momentum, 2x+ hourly volume, 1H OI surge, strong taker imbalance, extreme funding and high/low intelligence scores. Alerts use completed candle data where applicable. A 30-minute per-coin/type cooldown reduces repeats. Browser notifications work only while this page is active and permission is granted; this is not yet a cloud or 24/7 alert service.</div>
+ <div class="note" style="margin-top:10px">Cloudflare evaluates BTCUSDT and ETHUSDT on each 15-minute Cron, applies freshness checks and a 45-minute per-symbol/type cooldown, and stores up to 200 alerts in KV for 30 days. This server archive continues to update while the browser is closed. The separate top-30 scanner rules and browser notifications still require this page to be active. Cloudflare archive storage does not itself send a phone push notification.</div>
 </section>
 <section class="panel">
  <h2>Market Intelligence Score <span class="small">(experimental, not a trade signal)</span></h2>
@@ -162,10 +162,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="small" id="sweepUpdated">Sweep scan not updated yet.</div>
  <div class="note" style="margin-top:8px">Heuristic: scans the last 6 closed 5-minute candles for a wick beyond the previous 20-candle high/low followed by a close back inside the prior range. Volume versus the previous 20 candles is shown as context, not used as a guaranteed confirmation. Sweeps can fail or reverse again.</div>
 </section>
-<section class="panel"><h2>Liquidation Events · Bybit server collector</h2><div class="note">Persistent server-side feed of observed Bybit forced liquidations for BTCUSDT and ETHUSDT. This is not a predictive liquidation heatmap and does not represent total-market liquidations.</div><div class="small" id="collectorStatus">Collector status: checking…</div><div class="small" id="liqStatus">Waiting for server-side liquidation data…</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
+<section class="panel"><h2>Liquidation Events · Bybit server collector</h2><div class="note">Persistent server-side feed of observed Bybit forced liquidations for BTCUSDT and ETHUSDT. This is not a predictive liquidation heatmap and does not represent total-market liquidations.</div><div class="small" id="collectorStatus">Collector status: checking…</div>
+<div class="grid" style="margin-top:10px">
+ <div class="metric"><div class="label">Spot stream</div><div class="value" id="collectorSpotState">--</div><div class="small" id="collectorSpotNote">Waiting for telemetry</div></div>
+ <div class="metric"><div class="label">Linear stream</div><div class="value" id="collectorLinearState">--</div><div class="small" id="collectorLinearNote">Waiting for telemetry</div></div>
+ <div class="metric"><div class="label">Reconnects</div><div class="value" id="collectorReconnects">--</div><div class="small" id="collectorReconnectsNote">Persistent since collector activation</div></div>
+ <div class="metric"><div class="label">Observed trade gaps</div><div class="value" id="collectorGaps">--</div><div class="small" id="collectorGapsNote">Gaps over 90 seconds between per-symbol trade timestamps</div></div>
+</div>
+<div class="small" id="collectorTelemetryNote">Uptime is since the current socket connection. Gap counters are observed timestamp gaps, not proof of total feed coverage.</div>
+<div class="small" id="liqStatus">Waiting for server-side liquidation data…</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
 </main>
-<footer>Public market data only; no exchange login, API key or order placement. Persistent CVD and liquidation collection is sourced from Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; it starts with collector activation, so historical coverage builds over time and gaps are shown. OI, global account-ratio positioning and 5m sweep snapshots use Bybit V5 with Binance fallback where available. Liquidation events are Bybit-only observed forced orders, not total-market liquidation volume or a predictive heatmap. Global account ratio is not whale or institutional identity. Not financial advice.</footer>
+<footer>Public market data only; no exchange login, API key or order placement. Current Funding card and Order Book snapshots use Bybit V5; the Multi-Coin Funding column uses Binance USDⓈ-M. The 10-feed Data Quality score covers 1m/1D Spot and Futures candles, OI 1H/4H/24H, Bybit ticker/funding and Bybit Spot/Linear order books; optional technical/positioning feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; history starts at collector activation. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Uptime is since the current WebSocket connection; recorded trade gaps are inferred from exchange timestamps and do not guarantee gap-free coverage. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
@@ -283,12 +291,44 @@ async function refreshBackendPositioning(){
  }
  if($('positioningUpdated'))$('positioningUpdated').textContent='Backend refresh '+new Date().toLocaleTimeString()+' · '+sym+' · Bybit public account ratio and trade flow';
 }
+function durationText(seconds){
+ if(seconds===null||seconds===undefined||!Number.isFinite(Number(seconds)))return 'n/a';
+ const n=Math.max(0,Math.floor(Number(seconds))),d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60),s=n%60;
+ return (d?d+'d ':'')+(h?h+'h ':'')+(m?m+'m ':'')+s+'s';
+}
+function renderStreamTelemetry(stream,stateId,noteId){
+ const el=$(stateId),note=$(noteId);if(!el||!note)return;
+ const health=stream?.health||(!stream?.connected?'disconnected':'unknown');
+ el.textContent=health.toUpperCase();
+ el.className='value '+(health==='healthy'?'green':health==='disconnected'?'red':'yellow');
+ note.textContent='Current socket '+(stream?.connected?'open':'closed')+
+  ' · uptime '+durationText(stream?.uptimeSec)+
+  ' · last message '+durationText(stream?.lastMessageAgeSec)+' ago'+
+  ' · last trade '+durationText(stream?.lastTradeAgeSec)+' ago'+
+  ' · reconnects '+Number(stream?.reconnectCount||0);
+}
 async function refreshCollectorStatus(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/status');
- if(!r.ok||!r.data){if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||'');return;}
- const con=r.data.connections||{},spot=!!con.spot?.connected,linear=!!con.linear?.connected;
- if($('collectorStatus'))$('collectorStatus').textContent='Server collector: Spot '+(spot?'connected':'disconnected')+' · Linear '+(linear?'connected':'disconnected')+
-  (r.data.lastMessageAt?' · Last trade message '+new Date(Number(r.data.lastMessageAt)).toLocaleTimeString():' · waiting for first trade message');
+ if(!r.ok||r.data?.ok!==true){
+  if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||r.data?.error||'invalid response');
+  return;
+ }
+ const d=r.data,con=d.connections||{},spot=con.spot||{},linear=con.linear||{};
+ renderStreamTelemetry(spot,'collectorSpotState','collectorSpotNote');
+ renderStreamTelemetry(linear,'collectorLinearState','collectorLinearNote');
+ const reconnects=Number(spot.reconnectCount||0)+Number(linear.reconnectCount||0);
+ const gaps=Number(spot.gapCount||0)+Number(linear.gapCount||0);
+ $('collectorReconnects').textContent=String(reconnects);
+ $('collectorReconnectsNote').textContent='Spot '+Number(spot.reconnectCount||0)+' · Linear '+Number(linear.reconnectCount||0)+' · persistent counts';
+ $('collectorGaps').textContent=String(gaps);
+ const longest=Math.max(Number(spot.longestObservedGapSec||0),Number(linear.longestObservedGapSec||0));
+ $('collectorGapsNote').textContent='Spot '+Number(spot.gapCount||0)+' · Linear '+Number(linear.gapCount||0)+' · longest observed '+durationText(longest);
+ $('collectorTelemetryNote').textContent='Recovery state: '+String(d.recoveryState||'unknown')+
+  ' · newest trade '+durationText(d.lastTradeAgeSec)+' ago'+
+  ' · counted gap = >90 seconds between consecutive Bybit trade timestamps for the same symbol and stream';
+ $('collectorStatus').textContent='Bybit server collector · Spot '+(spot.health||'unknown')+' · Linear '+(linear.health||'unknown')+
+  (d.checkedAt?' · checked '+new Date(d.checkedAt).toLocaleTimeString():'')+
+  (spot.lastClose?' · Spot last close '+spot.lastClose:'')+(linear.lastClose?' · Linear last close '+linear.lastClose:'');
 }
 async function startBackendCollector(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/start');
@@ -704,13 +744,29 @@ function saveAlertStorage(){
  try{localStorage.setItem('btcIntelAlertsV1',JSON.stringify({history:alertHistory.slice(0,50),cooldowns:alertCooldowns}))}catch{}
 }
 function renderAlerts(){
- const today=new Date().toDateString();
- const todays=alertHistory.filter(x=>new Date(x.time).toDateString()===today);
+ const merged=[...serverAlertHistory.map(x=>({...x,origin:'Cloudflare'})),...alertHistory.map(x=>({...x,origin:'Browser'}))];
+ const unique=new Map();
+ for(const x of merged){const key=x.id||[x.symbol,x.type,x.time].join('|');if(!unique.has(key))unique.set(key,x);}
+ const rows=[...unique.values()].sort((a,b)=>Date.parse(b.time||0)-Date.parse(a.time||0));
+ const today=new Date().toDateString(),todays=rows.filter(x=>new Date(x.time).toDateString()===today);
  $('alertCount').textContent=String(todays.length);
  $('alertTypes').textContent=String(new Set(todays.map(x=>x.type)).size);
- $('alertRows').innerHTML=alertHistory.length?alertHistory.slice(0,12).map(x=>
-  '<div class="alert-row"><div><div class="alert-title"><span class="alert-kind '+(x.level==='risk'?'down':'hot')+'">'+x.type+'</span>'+x.symbol+'</div><div class="alert-detail">'+x.detail+'</div></div><div class="alert-time">'+new Date(x.time).toLocaleTimeString()+'</div></div>'
- ).join(''):'<div class="small">No alerts yet. The engine evaluates new market scans.</div>';
+ $('alertRows').innerHTML=rows.length?rows.slice(0,15).map(x=>
+  '<div class="alert-row"><div><div class="alert-title"><span class="alert-kind '+(x.level==='risk'?'down':'hot')+'">'+x.type+'</span>'+x.symbol+
+  ' <span class="small">· '+(x.origin||'Browser')+'</span></div><div class="alert-detail">'+x.detail+'</div></div><div class="alert-time">'+new Date(x.time).toLocaleTimeString()+'</div></div>'
+ ).join(''):'<div class="small">No alerts received yet. Cloudflare evaluates BTCUSDT and ETHUSDT every 15 minutes; the top-30 browser scan runs only while this page is active.</div>';
+ if(serverAlertMeta.lastEvaluatedAt&&$('alertStatus'))$('alertStatus').textContent='Cloudflare evaluated '+new Date(serverAlertMeta.lastEvaluatedAt).toLocaleTimeString()+
+  ' · '+serverAlertHistory.length+' server alert(s) available · 15m schedule';
+}
+async function loadServerAlerts(){
+ const r=await settled(CRYPTO_WORKER_API+'/alerts?limit=100');
+ if(!r.ok||r.data?.ok!==true){
+  if($('alertStatus'))$('alertStatus').textContent='Cloudflare alert archive unavailable · '+(r.error||r.data?.error||'invalid response');
+  return;
+ }
+ serverAlertHistory=Array.isArray(r.data.alerts)?r.data.alerts:[];
+ serverAlertMeta={lastEvaluatedAt:r.data.lastEvaluatedAt||null,cadenceMinutes:r.data.cadenceMinutes||15};
+ renderAlerts();
 }
 function alertRules(row){
  const rules=[];
@@ -755,7 +811,7 @@ async function enableBrowserAlerts(){
 }
 function clearIntelligenceAlerts(){
  alertHistory=[];alertCooldowns={};saveAlertStorage();renderAlerts();
- $('alertStatus').textContent='Alert history and cooldowns cleared';
+ $('alertStatus').textContent='Local browser alert history cleared · Cloudflare server archive retained';
 }
 
 function selectCoin(symbol){
@@ -1066,7 +1122,7 @@ $('clearAlertsBtn').onclick=clearIntelligenceAlerts;
 $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
-loadAlertStorage();load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();startBackendCollector();
+loadAlertStorage();loadServerAlerts();load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
 setInterval(loadMultiCoin,5*60*1000);
 setInterval(loadPositioning,5*60*1000);
@@ -1074,6 +1130,7 @@ setInterval(loadSweeps,60*1000);
 setInterval(loadTechnical,5*60*1000);
 setInterval(loadOrderBook,30*1000);
 setInterval(()=>{renderLiveFlow('spot');renderLiveFlow('futures')},1000);
+setInterval(loadServerAlerts,60*1000);
 setInterval(refreshBackendFlow,15000);
 setInterval(refreshBackendLiquidations,20000);
 setInterval(refreshBackendPositioning,60000);
