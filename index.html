@@ -1066,11 +1066,11 @@ async function load(){
   setMetric('oi4',o4,Number.isFinite(bitgetOi4)?'Bitget V3 historical OI · 4H':'Binance historical OI fallback · 4H',pct);
   setMetric('oi1d',o1d,Number.isFinite(bitgetOi24)?'Bitget V3 historical OI · 24H':'Binance historical OI fallback · 1D',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
-  const validRows=(r,min)=>r.ok&&Array.isArray(r.data)&&r.data.length>=min&&r.data.every(k=>Array.isArray(k)&&k.length>10&&[0,2,3,4,5,7,10].every(i=>Number.isFinite(Number(k[i]))));
-  setCoreSourceHealth('spot_1m',validRows(data.spot,240));
-  setCoreSourceHealth('futures_1m',validRows(data.futures,240));
-  setCoreSourceHealth('spot_1d',validRows(data.spot1d,1));
-  setCoreSourceHealth('futures_1d',validRows(data.futures1d,1));
+  const validRows=(r,min,maxAgeMs)=>{if(!r.ok||!Array.isArray(r.data)||r.data.length<min||!r.data.every(k=>Array.isArray(k)&&k.length>10&&[0,2,3,4,5,7,10].every(i=>Number.isFinite(Number(k[i])))))return false;const latestTs=Math.max(...r.data.map(k=>Number(k[0]))),age=Date.now()-latestTs;return Number.isFinite(latestTs)&&age>=-30000&&age<=maxAgeMs;};
+  setCoreSourceHealth('spot_1m',validRows(data.spot,240,3*60*1000));
+  setCoreSourceHealth('futures_1m',validRows(data.futures,240,3*60*1000));
+  setCoreSourceHealth('spot_1d',validRows(data.spot1d,1,26*60*60*1000));
+  setCoreSourceHealth('futures_1d',validRows(data.futures1d,1,26*60*60*1000));
   setCoreSourceHealth('oi_1h',Number.isFinite(o1));
   setCoreSourceHealth('oi_4h',Number.isFinite(o4));
   setCoreSourceHealth('oi_24h',Number.isFinite(o1d));
