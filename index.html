@@ -137,12 +137,12 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 </section>
 <section class="panel"><h2>Market Positioning · Public Account Data</h2>
  <div class="grid">
-  <div class="metric"><div class="label">Bybit Linear Long/Short Holder Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
+  <div class="metric"><div class="label">Bybit Linear Account Long/Short Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
   <div class="metric"><div class="label">Bybit Long-holder Share</div><div class="value" id="globalLongPct">--</div><div class="small">Share reported by Bybit V5 account-ratio endpoint</div></div>
   <div class="metric"><div class="label">Bybit Short-holder Share</div><div class="value" id="globalShortPct">--</div><div class="small">Share reported by Bybit V5 account-ratio endpoint</div></div>
-  <div class="metric"><div class="label">Bybit Account Long/Short Ratio</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
-  <div class="metric"><div class="label">Long Account Share</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
-  <div class="metric"><div class="label">Short Account Share</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
+  <div class="metric"><div class="label">Bybit Futures Aggressor Buy/Sell Ratio · 30m</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Waiting for Bybit server trade flow…</div></div>
+  <div class="metric"><div class="label">Taker Buy Volume · 30m</div><div class="value" id="takerBuy30">--</div><div class="small">Bybit Futures base-asset quantity</div></div>
+  <div class="metric"><div class="label">Taker Sell Volume · 30m</div><div class="value" id="takerSell30">--</div><div class="small">Bybit Futures base-asset quantity</div></div>
   <div class="metric"><div class="label">Positioning Risk Signal</div><div class="value" id="positioningSignal">--</div><div class="small" id="positioningSignalNote">Waiting for backend positioning context…</div></div>
  </div>
  <div class="small" id="positioningUpdated">Positioning data not updated yet.</div>
@@ -517,7 +517,7 @@ function renderMultiCoin(){
   return '<tr><td><button type="button" class="coin-select" data-symbol="'+x.symbol+'">'+x.symbol+'</button><div class="small">Data '+Math.round(x.quality)+'%</div></td>'+
    '<td class="multi-score '+scClass+'">'+sc+'</td><td>'+priceText(x.price)+'</td><td>'+pctCell(x.change24)+'</td><td>'+fmt(x.quoteVolume)+'</td><td>'+pctCell(x.change1h)+'</td><td>'+pctCell(x.change4h)+'</td>'+
    '<td>'+ratioCell(x.volumeSpike)+'</td><td>'+pctCell(x.oi1h)+'</td><td>'+pctCell(x.oi4h)+'</td><td>'+pctCell(x.fundingPct)+'</td><td>'+ratioCell(x.accountLsRatio)+'</td><td><div class="coin-tags">'+tags.join('')+'</div></td></tr>';
- }).join(''):'<tr><td colspan="11" class="small">No coins match this filter, or required data is not available.</td></tr>';
+ }).join(''):'<tr><td colspan="13" class="small">No coins match this filter, or required data is not available.</td></tr>';
 }
 async function mapPool(items,concurrency,worker){
  const out=new Array(items.length);let next=0;
@@ -572,7 +572,7 @@ function renderAlerts(){
   ' <span class="small">· '+(x.origin||'Browser')+'</span></div><div class="alert-detail">'+x.detail+'</div></div><div class="alert-time">'+new Date(x.time).toLocaleTimeString()+'</div></div>'
  ).join(''):'<div class="small">No alerts received yet. Cloudflare evaluates BTCUSDT and ETHUSDT every 15 minutes; the top-30 browser scan runs only while this page is active.</div>';
  if(serverAlertMeta.lastEvaluatedAt&&$('alertStatus'))$('alertStatus').textContent='Cloudflare evaluated '+new Date(serverAlertMeta.lastEvaluatedAt).toLocaleTimeString()+
-  ' · '+serverAlertHistory.length+' server alert(s) available · 15m schedule';
+  ' · server archive status is shown separately above · 15m schedule';
 }
 async function loadServerAlerts(){
  const r=await settled(CRYPTO_WORKER_API+'/alerts?limit=100');
@@ -701,24 +701,35 @@ async function loadTechnical(){
 }
 async function loadPositioning(){
  const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
- const result=await settled(CRYPTO_WORKER_API+'/account-ratio?symbol='+encodeURIComponent(sym));
+ const supportsFlow=/^(BTC|ETH)USDT$/.test(sym);
+ const [result,flowResult]=await Promise.all([
+  settled(CRYPTO_WORKER_API+'/account-ratio?symbol='+encodeURIComponent(sym)),
+  supportsFlow?settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym)):Promise.resolve({ok:false,error:'Persistent Bybit trade collector currently covers BTCUSDT and ETHUSDT only'})
+ ]);
  if($('symbol').value.trim().toUpperCase()!==sym)return;
  const ratio=result.ok&&result.data?.ok?result.data.data:null;
  if(!ratio||!Number.isFinite(Number(ratio.buyRatio))||!Number.isFinite(Number(ratio.sellRatio))){
   $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent=result.error||result.data?.error||'Bybit account-ratio data unavailable for '+sym;
-  $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';$('takerRatio30').textContent='--';
-  $('takerBuy30').textContent='--';$('takerSell30').textContent='--';$('takerRatioNote').textContent='No valid Bybit account-ratio response';
-  $('positioningUpdated').textContent='Bybit account-ratio unavailable · '+sym;return;
+  $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';
+ }else{
+  const long=Number(ratio.buyRatio),short=Number(ratio.sellRatio),ls=short>0?long/short:NaN;
+  $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
+  $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
+  $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
+  $('globalLSNote').textContent=(ratio.population||ratio.source)+' · sample timestamp '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
  }
- const long=Number(ratio.buyRatio),short=Number(ratio.sellRatio),ls=short>0?long/short:NaN;
- $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
- $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
- $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
- $('globalLSNote').textContent=(ratio.population||ratio.source)+' · sample timestamp '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
- $('takerRatio30').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('takerRatio30'),ls>1?1:ls<1?-1:0);
- $('takerBuy30').textContent=displayPct(long);$('takerSell30').textContent=displayPct(short);
- $('takerRatioNote').textContent='Bybit account ratio · not aggressor taker Buy/Sell volume';
- $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · Bybit V5 account-ratio endpoint';
+ const flow=flowResult.ok&&flowResult.data?.ok?flowResult.data.markets?.futures?.intervals?.['30m']:null;
+ const buy=Number(flow?.buyQty),sell=Number(flow?.sellQty),ratio30=sell>0?buy/sell:NaN;
+ if(flow&&Number.isFinite(buy)&&Number.isFinite(sell)&&buy+sell>0){
+  $('takerRatio30').textContent=Number.isFinite(ratio30)?ratio30.toFixed(3)+'x':'--';color($('takerRatio30'),ratio30>1?1:ratio30<1?-1:0);
+  $('takerBuy30').textContent=baseVol(buy);$('takerSell30').textContent=baseVol(sell);
+  $('takerRatioNote').textContent='Bybit Futures publicTrade · '+Number(flow.activeTradeMinutes||0)+' active trade minutes of '+Number(flow.expectedMinutes||30)+' in rolling 30m';
+ }else{
+  $('takerRatio30').textContent='Unavailable';$('takerBuy30').textContent='--';$('takerSell30').textContent='--';
+  $('takerRatioNote').textContent=flowResult.error||flowResult.data?.error||'Insufficient Bybit Futures trade data for rolling 30m';
+ }
+ $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · account ratio: Bybit V5 account sample'+
+  (supportsFlow?' · taker flow: Bybit server publicTrade':' · taker flow unavailable for this symbol');
 }
 
 function detectSweep(klines,lookback=20,scanCount=6){
