@@ -1033,12 +1033,15 @@ async function load(){
   const sp=data.spot.ok?data.spot.data:null,fu=data.futures.ok?data.futures.data:null;
   const workerOiAsset=workerOiResult.ok?workerOiResult.data?.assets?.[sym]:null;
   const workerOiChanges=workerOiAsset?.changes||{};
-  const bybitOi1=workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
-  const bybitOi4=workerOiChanges['4h']?.available?Number(workerOiChanges['4h'].changePercent):NaN;
-  const bybitOi24=workerOiChanges['24h']?.available?Number(workerOiChanges['24h'].changePercent):NaN;
-  const o1=Number.isFinite(bybitOi1)?bybitOi1:(data.oi1.ok?oiChange(data.oi1.data):NaN);
-  const o4=Number.isFinite(bybitOi4)?bybitOi4:(data.oi4.ok?oiChange(data.oi4.data):NaN);
-  const o1d=Number.isFinite(bybitOi24)?bybitOi24:(data.oi1d.ok?oiChange(data.oi1d.data):NaN);
+  const workerOiAt=Date.parse(workerOiResult.data?.collectedAt||'');
+  const workerOiFresh=Number.isFinite(workerOiAt)&&Date.now()-workerOiAt>=-30000&&Date.now()-workerOiAt<=20*60*1000;
+  const bybitOi1=workerOiFresh&&workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
+  const bybitOi4=workerOiFresh&&workerOiChanges['4h']?.available?Number(workerOiChanges['4h'].changePercent):NaN;
+  const bybitOi24=workerOiFresh&&workerOiChanges['24h']?.available?Number(workerOiChanges['24h'].changePercent):NaN;
+  const validOiFallback=(r,maxAge)=>r.ok&&Array.isArray(r.data)&&r.data.length>=2&&Number.isFinite(Number(r.data.at(-1)?.timestamp))&&Date.now()-Number(r.data.at(-1).timestamp)>=-30000&&Date.now()-Number(r.data.at(-1).timestamp)<=maxAge;
+  const o1=Number.isFinite(bybitOi1)?bybitOi1:(validOiFallback(data.oi1,2*60*60*1000)?oiChange(data.oi1.data):NaN);
+  const o4=Number.isFinite(bybitOi4)?bybitOi4:(validOiFallback(data.oi4,5*60*60*1000)?oiChange(data.oi4.data):NaN);
+  const o1d=Number.isFinite(bybitOi24)?bybitOi24:(validOiFallback(data.oi1d,26*60*60*1000)?oiChange(data.oi1d.data):NaN);
   const flowParts=[
    {v:sp?flowImbalance(sp,60):NaN,w:1.2},{v:sp?flowImbalance(sp,240):NaN,w:1.5},{v:data.spot1d.ok?flowImbalance(data.spot1d.data,1):NaN,w:1.8},
    {v:fu?flowImbalance(fu,60):NaN,w:1},{v:fu?flowImbalance(fu,240):NaN,w:1.2},{v:data.futures1d.ok?flowImbalance(data.futures1d.data,1):NaN,w:1.5}
