@@ -106,7 +106,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">1D rolling (24H) net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
-</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. History starts when the server collector was activated; older trades are not backfilled. During initial collection, 1H, 4H and 1D totals may match because the same available trades fall inside all three windows. Active trade minutes and elapsed history span are shown separately.</div></section>
+</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. History starts when the server collector was activated; older trades are not backfilled. During initial collection, 1H, 4H and 1D totals may match because the same available trades fall inside all three windows. Active trade minutes and elapsed history span are shown separately. History span does not guarantee gap-free WebSocket uptime; check collector connection status and last-message time as well.</div></section>
 <section class="panel"><h2>Futures CVD · Bybit Linear Perpetual</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
@@ -188,10 +188,19 @@ function renderBackendSweep(type,scan){
 }
 async function refreshBackendFlow(){
  const sym=$('symbol').value.trim().toUpperCase();
- if(!/^(BTC|ETH)USDT$/.test(sym))return;
+ const cvdIds=['spot1','spot4','spot1d','fut1','fut4','fut1d'];
+ if(!/^(BTC|ETH)USDT$/.test(sym)){
+  for(const id of cvdIds){
+   $(id).textContent='--';$(id).className='value';
+   $(id+'n').textContent='Persistent Bybit CVD currently supports BTCUSDT and ETHUSDT only';
+  }
+  if($('liveSpotFlowNote'))$('liveSpotFlowNote').textContent='Bybit server CVD supports BTCUSDT and ETHUSDT only';
+  if($('liveFuturesFlowNote'))$('liveFuturesFlowNote').textContent='Bybit server CVD supports BTCUSDT and ETHUSDT only';
+  return;
+ }
  const r=await settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym));
  if(!r.ok||!r.data?.ok){
-  for(const id of ['spot1','spot4','spot1d','fut1','fut4','fut1d']){
+  for(const id of cvdIds){
    if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';
   }
   return;
