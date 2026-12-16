@@ -67,11 +67,11 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  </div>
  <div class="table-wrap" style="overflow-x:auto;margin-top:12px">
   <table class="multi-table" style="min-width:1040px">
-   <thead><tr><th>Coin</th><th>Score</th><th>Price</th><th>24H</th><th>24H Quote Vol</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding</th><th>Taker B/S</th><th>Activity</th></tr></thead>
+   <thead><tr><th>Coin</th><th>Score</th><th>Price</th><th>24H</th><th>24H Quote Vol</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding · Binance</th><th>Taker B/S</th><th>Activity</th></tr></thead>
    <tbody id="multiCoinRows"><tr><td colspan="13" class="small">Waiting for first scan…</td></tr></tbody>
   </table>
  </div>
- <div class="note" style="margin-top:10px">Universe: highest 24H quote-volume eligible crypto USDT perpetuals, excluding stablecoin bases and non-crypto/TradFi contracts. Per-symbol 1H candles, OI history and 5m taker buy/sell history are collected in small batches. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce data quality.</div>
+ <div class="note" style="margin-top:10px">Universe: highest 24H quote-volume eligible crypto USDT perpetuals, excluding stablecoin bases and non-crypto/TradFi contracts. Per-symbol 1H candles, OI history and 5m taker buy/sell history are collected in small batches. Scanner-table Funding is Binance USDⓈ-M premiumIndex; the main Current Funding card uses Bybit V5 linear ticker. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce per-coin quality.</div>
 </section>
 <section class="panel" id="alertEnginePanel">
  <div class="row top">
@@ -152,7 +152,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Futures bid/ask imbalance · ±0.5%</div><div class="value" id="futuresBookImbalance">--</div><div class="small" id="futuresBookNote">Waiting for order book snapshot…</div></div>
  </div>
  <div class="small" id="bookUpdated">Order book snapshots not loaded yet.</div>
- <div class="note" style="margin-top:8px">Uses the top 100 visible price levels within 0.5% of the midpoint. Positive imbalance means more displayed bid notional; negative means more displayed ask notional. This is a periodic snapshot, not a reconstructed full-depth heatmap; hidden orders and cancellations are not visible.</div>
+ <div class="note" style="margin-top:8px">Uses Bybit V5 order-book snapshots: up to 50 Spot levels and 100 Linear levels, filtered to ±0.5% of midpoint. Positive imbalance means more displayed bid quote-notional; negative means more displayed ask quote-notional. This is a periodic snapshot, not a reconstructed full-depth heatmap; hidden orders and cancellations are not visible.</div>
 </section>
 <section class="panel"><h2>Liquidity Sweep Detection · 5m</h2>
  <div class="grid">
@@ -169,8 +169,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <script>
 const $=id=>document.getElementById(id);
 const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
-
+const CORE_HEALTH_KEYS=['spot_1m','futures_1m','spot_1d','futures_1d','oi_1h','oi_4h','oi_24h','ticker_funding','book_spot','book_linear'];
+const coreSourceHealth=Object.fromEntries(CORE_HEALTH_KEYS.map(key=>[key,null]));
+function setCoreSourceHealth(key,ok){if(Object.prototype.hasOwnProperty.call(coreSourceHealth,key)){coreSourceHealth[key]={ok:!!ok,checkedAt:Date.now()};renderCoreDataQuality();}}
+function renderCoreDataQuality(){
+ const el=$('dataQuality'),note=$('dataQualityNote');if(!el||!note)return;
+ const now=Date.now(),fresh=CORE_HEALTH_KEYS.map(key=>coreSourceHealth[key]).filter(x=>x&&now-x.checkedAt<=300000);
+ const healthy=fresh.filter(x=>x.ok).length,failed=fresh.filter(x=>!x.ok).length,pending=10-fresh.length;
+ el.textContent=pending===0?Math.round(healthy/10*100)+'/100':'--';color(el,pending===0?healthy/10*100:0);
+ note.textContent=healthy+'/10 primary feeds healthy · '+failed+' failed · '+pending+' pending/stale (5m freshness)';
+}
 let backendCollectorStarted=false;
+let serverAlertHistory=[],serverAlertMeta={};
 function renderBackendSweep(type,scan){
  const id=type==='spot'?'spotSweep':'futuresSweep';
  const note=$(type==='spot'?'spotSweepNote':'futuresSweepNote');
@@ -411,14 +421,14 @@ function orderBookStats(book){
 function updateBookCard(type,result){
  const id=type==='spot'?'spotBookImbalance':'futuresBookImbalance';
  const note=$(type==='spot'?'spotBookNote':'futuresBookNote');
- const el=$(id);
- if(!result.ok){el.textContent='Unavailable';el.className='value yellow';note.textContent=result.error;return}
+ const el=$(id),healthKey=type==='spot'?'book_spot':'book_linear';
+ if(!result.ok){setCoreSourceHealth(healthKey,false);el.textContent='Unavailable';el.className='value yellow';note.textContent=(result.source||'Bybit V5 order book')+' · '+(result.error||'Request failed');return;}
  try{
   const stats=orderBookStats(result.data);
-  el.textContent=pct(stats.imbalance);
-  color(el,stats.imbalance);
-  note.textContent='Bid '+fmt(stats.bid)+' · Ask '+fmt(stats.ask)+' · Spread '+stats.spreadBps.toFixed(2)+' bps';
- }catch(error){el.textContent='Unavailable';el.className='value yellow';note.textContent=error.message}
+  if(!Number.isFinite(stats.imbalance)||!Number.isFinite(stats.spreadBps))throw Error('Invalid numeric order-book values');
+  setCoreSourceHealth(healthKey,true);el.textContent=pct(stats.imbalance);color(el,stats.imbalance);
+  note.textContent=(result.source||'Bybit V5 '+(type==='spot'?'Spot':'Linear'))+' · '+(result.levels||'')+' levels · Bid '+fmt(stats.bid)+' · Ask '+fmt(stats.ask)+' · Spread '+stats.spreadBps.toFixed(2)+' bps';
+ }catch(error){setCoreSourceHealth(healthKey,false);el.textContent='Unavailable';el.className='value yellow';note.textContent=error.message;}
 }
 function baseVol(n){
  if(!Number.isFinite(n))return '--';
@@ -918,14 +928,20 @@ async function loadSweeps(){
 async function loadOrderBook(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
- const [spot,futures]=await Promise.all([
-  settled('https://api.binance.com/api/v3/depth?symbol='+sym+'&limit=100'),
-  settled('https://fapi.binance.com/fapi/v1/depth?symbol='+sym+'&limit=100')
+ const [spotRaw,linearRaw]=await Promise.all([
+  settled(CRYPTO_WORKER_API+'/orderbook?category=spot&symbol='+encodeURIComponent(sym)),
+  settled(CRYPTO_WORKER_API+'/orderbook?category=linear&symbol='+encodeURIComponent(sym))
  ]);
  if($('symbol').value.trim().toUpperCase()!==sym)return;
- updateBookCard('spot',spot);
- updateBookCard('futures',futures);
- $('bookUpdated').textContent='Snapshot '+new Date().toLocaleTimeString()+' · '+sym+' · up to 100 levels';
+ const normalize=(r,market)=>{
+  const d=r.data;
+  if(!r.ok)return {ok:false,source:'Bybit V5 '+market,error:r.error||'Worker request failed'};
+  if(!d||d.ok!==true||!Array.isArray(d.bids)||!Array.isArray(d.asks)||!d.bids.length||!d.asks.length)return {ok:false,source:d?.source||'Bybit V5 '+market,error:d?.error||'Invalid order-book payload'};
+  return {ok:true,data:{bids:d.bids,asks:d.asks},source:d.source||'Bybit V5 '+market,levels:market==='Spot'?'50 max':'100 max'};
+ };
+ const spot=normalize(spotRaw,'Spot'),linear=normalize(linearRaw,'Linear');
+ updateBookCard('spot',spot);updateBookCard('futures',linear);
+ $('bookUpdated').textContent='Bybit V5 snapshots '+new Date().toLocaleTimeString()+' · '+sym+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
 }
 function oiChange(rows){
  if(!Array.isArray(rows)||rows.length<2)return NaN;
@@ -948,8 +964,7 @@ async function load(){
   ['oi1d','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1d&limit=2'], 
   ['oi1','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'],
   ['oi4','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=4h&limit=5'],
-  ['premium','https://fapi.binance.com/fapi/v1/premiumIndex?symbol='+sym],
-  ['ticker','https://fapi.binance.com/fapi/v1/ticker/24hr?symbol='+sym]
+  ['ticker',CRYPTO_WORKER_API+'/ticker?symbol='+encodeURIComponent(sym)]
  ];
  try{
   const [results,workerOiResult]=await Promise.all([
@@ -972,7 +987,8 @@ async function load(){
   ].filter(x=>Number.isFinite(x.v));
   const flowRaw=flowParts.length?flowParts.reduce((s,x)=>s+x.v*x.w,0)/flowParts.reduce((s,x)=>s+x.w,0):NaN;
   const flowScore=Number.isFinite(flowRaw)?Math.round(Math.max(0,Math.min(100,50+flowRaw*2.5))):NaN;
-  const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
+  const tickerPayload=data.ticker.ok&&data.ticker.data?.ok===true?data.ticker.data:null;
+  const tick=tickerPayload?.ticker||null;
   const priceChange=tick?Number(tick.priceChangePercent):NaN;
   const oiParts=[o1,o4,o1d].filter(Number.isFinite);
   let posRaw=NaN;
@@ -982,22 +998,28 @@ async function load(){
    posRaw=oiAvg>0?Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.min(1,Math.abs(oiAvg)/2):0;
   }
   const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
-  const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
+  const fund=tick?Number(tick.fundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
   setMetric('oi1',o1,Number.isFinite(bybitOi1)?'Bybit historical OI size · 1H':'Binance historical OI fallback · 1H',pct);
   setMetric('oi4',o4,Number.isFinite(bybitOi4)?'Bybit historical OI size · 4H':'Binance historical OI fallback · 4H',pct);
   setMetric('oi1d',o1d,Number.isFinite(bybitOi24)?'Bybit historical OI size · 24H':'Binance historical OI fallback · 1D',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
-  const validSources=results.filter(([,r])=>r.ok).length;
-  const quality=Math.round(validSources/urls.length*100);
-  $('dataQuality').textContent=quality+'/100';color($('dataQuality'),quality>=80?1:quality>=50?0:-1);
-  $('dataQualityNote').textContent=validSources+'/'+urls.length+' REST sources responding';
+  const validRows=(r,min)=>r.ok&&Array.isArray(r.data)&&r.data.length>=min;
+  setCoreSourceHealth('spot_1m',validRows(data.spot,240));
+  setCoreSourceHealth('futures_1m',validRows(data.futures,240));
+  setCoreSourceHealth('spot_1d',validRows(data.spot1d,1));
+  setCoreSourceHealth('futures_1d',validRows(data.futures1d,1));
+  setCoreSourceHealth('oi_1h',Number.isFinite(o1));
+  setCoreSourceHealth('oi_4h',Number.isFinite(o4));
+  setCoreSourceHealth('oi_24h',Number.isFinite(o1d));
+  setCoreSourceHealth('ticker_funding',!!tick&&Number.isFinite(fund)&&Number.isFinite(price));
+  renderCoreDataQuality();
   $('flowScore').textContent=Number.isFinite(flowScore)?flowScore+'/100':'--';
   if(Number.isFinite(flowScore))color($('flowScore'),flowScore>55?1:flowScore<45?-1:0);
   $('flowNote').textContent=Number.isFinite(flowRaw)?'Weighted taker-flow imbalance '+flowRaw.toFixed(2)+'%':'Insufficient valid CVD data';
   $('positionScore').textContent=Number.isFinite(positionScore)?positionScore+'/100':'--';
   if(Number.isFinite(positionScore))color($('positionScore'),positionScore>55?1:positionScore<45?-1:0);
   $('positionNote').textContent=Number.isFinite(posRaw)?'24H price change + OI expansion/contraction context':'Insufficient price/OI data';
-  $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · Binance USDⓈ-M':'Unavailable — excluded from score';
+  $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · '+tickerPayload.source+' · '+new Date(tickerPayload.observedAt).toLocaleTimeString():'Unavailable — Bybit V5 funding field missing; excluded from score';
   $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
   const change=tick?Number(tick.priceChangePercent):NaN;
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
