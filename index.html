@@ -133,7 +133,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="small" id="technicalUpdated">Technical data not updated yet.</div>
  <div class="note" style="margin-top:8px">EMA, RSI, MACD and divergence use closed USDⓈ-M Futures candles in the selected timeframe. VWAP is a rolling 24-hour estimate from 5-minute candles. Breakout scans the previous 20 completed candles; retest requires price to revisit and hold the broken level. Indicators are descriptive and can lag or produce false signals.</div>
 </section>
-<section class="panel"><h2>Smart Money / Market Positioning · USDⓈ-M</h2>
+<section class="panel"><h2>Market Positioning · Public Account Data</h2>
  <div class="grid">
   <div class="metric"><div class="label">Global Long/Short Account Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
   <div class="metric"><div class="label">Global Long Accounts</div><div class="value" id="globalLongPct">--</div><div class="small">Share of accounts with net long positions</div></div>
@@ -144,7 +144,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Positioning Risk Signal</div><div class="value" id="positioningSignal">--</div><div class="small" id="positioningSignalNote">Waiting for backend positioning context…</div></div>
  </div>
  <div class="small" id="positioningUpdated">Positioning data not updated yet.</div>
- <div class="note" style="margin-top:8px">Global ratio counts all accounts; it does not reveal whale identity, position size or prove market direction. Top-Trader-only account/position endpoints require an API key on Binance's documented API; never place a secret key in this public GitHub Pages code. A secure backend is needed for those metrics.</div>
+ <div class="note" style="margin-top:8px">Public global account ratio, aggressor flow, funding and OI are used as positioning context. They do not reveal whale or institutional identity, exact position size or guarantee direction. Never place exchange API secrets in this public GitHub Pages code.</div>
 </section>
 <section class="panel"><h2>Order Book Liquidity · Spot vs Futures</h2>
  <div class="grid">
