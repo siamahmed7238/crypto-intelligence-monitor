@@ -135,9 +135,9 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 </section>
 <section class="panel"><h2>Market Positioning · Public Account Data</h2>
  <div class="grid">
-  <div class="metric"><div class="label">Bitget Active Account L/S Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
-  <div class="metric"><div class="label">Bitget Active Long Accounts</div><div class="value" id="globalLongPct">--</div><div class="small">Estimated share derived from long/short ratio</div></div>
-  <div class="metric"><div class="label">Bitget Active Short Accounts</div><div class="value" id="globalShortPct">--</div><div class="small">Estimated share derived from long/short ratio</div></div>
+  <div class="metric"><div class="label">Bybit Linear Long/Short Holder Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
+  <div class="metric"><div class="label">Bybit Long-holder Share</div><div class="value" id="globalLongPct">--</div><div class="small">Share reported by Bybit V5 account-ratio endpoint</div></div>
+  <div class="metric"><div class="label">Bybit Short-holder Share</div><div class="value" id="globalShortPct">--</div><div class="small">Share reported by Bybit V5 account-ratio endpoint</div></div>
   <div class="metric"><div class="label">Taker Buy/Sell Ratio · 30m</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
   <div class="metric"><div class="label">Taker Buy Volume · 30m</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
   <div class="metric"><div class="label">Taker Sell Volume · 30m</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
@@ -152,7 +152,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Futures bid/ask imbalance · ±0.5%</div><div class="value" id="futuresBookImbalance">--</div><div class="small" id="futuresBookNote">Waiting for order book snapshot…</div></div>
  </div>
  <div class="small" id="bookUpdated">Order book snapshots not loaded yet.</div>
- <div class="note" style="margin-top:8px">Uses Bitget V3 order-book snapshots: up to 50 Spot levels and 100 USDT-Futures levels, filtered to ±0.5% of midpoint. Positive imbalance means more displayed bid quote-notional; negative means more displayed ask quote-notional. This is a periodic snapshot, not a reconstructed full-depth heatmap; hidden orders and cancellations are not visible.</div>
+ <div class="note" style="margin-top:8px">Uses Bybit V5 order-book snapshots: up to 50 Spot levels and 100 Linear Futures levels, filtered to ±0.5% of midpoint. Positive imbalance means more displayed bid quote-notional; negative means more displayed ask quote-notional. This is a periodic snapshot, not a reconstructed full-depth heatmap; hidden orders and cancellations are not visible.</div>
 </section>
 <section class="panel"><h2>Liquidity Sweep Detection · 5m</h2>
  <div class="grid">
@@ -173,7 +173,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <div class="small" id="liqStatus">Waiting for server-side liquidation data…</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
 </main>
-<footer>Public market data only; no exchange login, API key or order placement. Current Funding, main REST ticker, OI history, 5m sweep candles and Order Book snapshots use Bitget V3 public APIs; the Multi-Coin Funding column still uses Binance USDⓈ-M in the browser scanner. The 10-feed Data Quality score covers 1m/1D Spot and Futures candles, OI 1H/4H/24H, Bitget ticker/funding and Bitget Spot/USDT-Futures order books; optional feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; history starts at collector activation. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Uptime is since the current WebSocket connection; recorded trade gaps are inferred from exchange timestamps and do not guarantee gap-free coverage. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
+<footer>Public market data only; no exchange login, API key or order placement. Current Funding, main REST ticker, historical OI, 5m sweep candles and Order Book snapshots use Bybit V5 public APIs; 1m/1D Spot and Futures candles and the Multi-Coin Funding column still use Binance public APIs in the browser scanner. The 10-feed Data Quality score covers Binance 1m/1D Spot and Futures candles, Bybit OI 1H/4H/24H, Bybit ticker/funding and Bybit Spot/Linear order books; optional feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; history starts at collector activation. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Uptime is since the current WebSocket connection; recorded trade gaps are inferred from exchange timestamps and do not guarantee gap-free coverage. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
@@ -271,7 +271,10 @@ async function refreshBackendPositioning(){
    $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
    $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
    $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
-   $('globalLSNote').textContent='Bitget active accounts · normalized shares derived from raw longShortAccountRatio · '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
+   $('globalLSNote').textContent='Bybit linear position holders · buyRatio/sellRatio shares normalized by their sum · '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
+  }else{
+   $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent=latest.data?.assets?.[sym]?.accountRatioError||'Bybit account-ratio data unavailable';
+   $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';
   }
  }
  if(flow.ok&&flow.data?.ok){
@@ -289,7 +292,7 @@ async function refreshBackendPositioning(){
   $('positioningSignal').className='value '+(String(d.crowding||'').includes('risk')?'yellow':'');
   $('positioningSignalNote').textContent=(d.crowdingReason||'')+' · Flow: '+(d.flowAlignment||'Incomplete');
  }
- if($('positioningUpdated'))$('positioningUpdated').textContent='Backend refresh '+new Date().toLocaleTimeString()+' · '+sym+' · Bitget active account ratio · Bybit trade flow';
+ if($('positioningUpdated'))$('positioningUpdated').textContent='Backend refresh '+new Date().toLocaleTimeString()+' · '+sym+' · Bybit linear account ratio · Bybit trade flow';
 }
 function durationText(seconds){
  if(seconds===null||seconds===undefined||!Number.isFinite(Number(seconds)))return 'n/a';
@@ -462,7 +465,7 @@ function updateBookCard(type,result){
  const id=type==='spot'?'spotBookImbalance':'futuresBookImbalance';
  const note=$(type==='spot'?'spotBookNote':'futuresBookNote');
  const el=$(id),healthKey=type==='spot'?'book_spot':'book_linear';
- if(!result.ok){setCoreSourceHealth(healthKey,false);el.textContent='Unavailable';el.className='value yellow';note.textContent=(result.source||'Bitget V3 order book')+' · '+(result.error||'Request failed');return;}
+ if(!result.ok){setCoreSourceHealth(healthKey,false);el.textContent='Unavailable';el.className='value yellow';note.textContent=(result.source||'Bybit V5 order book')+' · '+(result.error||'Request failed');return;}
  try{
   const stats=orderBookStats(result.data);
   if(!Number.isFinite(stats.imbalance)||!Number.isFinite(stats.spreadBps))throw Error('Invalid numeric order-book values');
@@ -877,24 +880,13 @@ async function loadTechnical(){
 async function loadPositioning(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
- const [globalLS,taker]=await Promise.all([
-  settled('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol='+sym+'&period=5m&limit=6'),
-  settled('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol='+sym+'&period=5m&limit=6')
- ]);
+ const supportsBybit=/^(BTC|ETH)USDT$/.test(sym);
+ const taker=supportsBybit
+  ?{ok:false,error:'Bybit server trade-flow panel supplies BTC/ETH positioning volume'}
+  :await settled('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol='+sym+'&period=5m&limit=6');
  if($('symbol').value.trim().toUpperCase()!==sym)return;
- const lsRows=globalLS.ok&&Array.isArray(globalLS.data)?globalLS.data:[];
- const ls=lsRows.length?lsRows[lsRows.length-1]:null;
- if(ls){
-  const ratio=Number(ls.longShortRatio),long=Number(ls.longAccount),short=Number(ls.shortAccount);
-  $('globalLSRatio').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';
-  color($('globalLSRatio'),ratio>1?1:ratio<1?-1:0);
-  $('globalLongPct').textContent=displayPct(long);
-  color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
-  $('globalShortPct').textContent=displayPct(short);
-  color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
-  $('globalLSNote').textContent=ratio>1?'More accounts net long':ratio<1?'More accounts net short':'Accounts near balanced';
- }else{
-  $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent=globalLS.error||'No recent global ratio data';
+ if(!supportsBybit){
+  $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent='Bybit holder-ratio feed currently supports BTCUSDT and ETHUSDT only';
   $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';
  }
  const takerRows=taker.ok&&Array.isArray(taker.data)?taker.data:[];
@@ -904,17 +896,17 @@ async function loadPositioning(){
   const ratio=sell>0?buy/sell:NaN;
   $('takerRatio30').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';
   color($('takerRatio30'),ratio>1?1:ratio<1?-1:0);
-  $('takerRatioNote').textContent=ratio>1?'Aggressive buying dominates':ratio<1?'Aggressive selling dominates':'Buy/sell flow balanced';
+  $('takerRatioNote').textContent='Binance USDⓈ-M taker history · latest 6 × 5m samples';
   $('takerBuy30').textContent=baseVol(buy);
   $('takerSell30').textContent=baseVol(sell);
- }else{
+ }else if(!supportsBybit){
   $('takerRatio30').textContent='Unavailable';$('takerRatioNote').textContent=taker.error||'No recent taker-volume data';
   $('takerBuy30').textContent='--';$('takerSell30').textContent='--';
  }
  const parts=[];
- if(!ls)parts.push('Global ratio unavailable');
- if(!takerRows.length)parts.push('Taker volume unavailable');
- $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+(parts.length?' · '+parts.join(' · '):' · 5m data, latest 6 samples');
+ if(!supportsBybit)parts.push('Bybit holder ratio supports BTC/ETH only');
+ if(!takerRows.length&&!supportsBybit)parts.push('Binance taker volume unavailable');
+ $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+(parts.length?' · '+parts.join(' · '):' · Bybit account ratio and server trade-flow data');
 }
 function detectSweep(klines,lookback=20,scanCount=6){
  if(!Array.isArray(klines)||klines.length<lookback+scanCount+1)return {error:'Not enough candle history'};
@@ -979,7 +971,7 @@ async function loadSweeps(){
  if($('symbol').value.trim().toUpperCase()!==sym)return;
  renderSweep('spot',spot);
  renderSweep('futures',futures);
- $('sweepUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · Spot and USDⓈ-M Futures · 5m';
+ $('sweepUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · Binance browser fallback · Spot and USDⓈ-M Futures · 5m';
 }
 async function loadOrderBook(){
  const sym=$('symbol').value.trim().toUpperCase();
@@ -999,7 +991,7 @@ async function loadOrderBook(){
  };
  const spot=normalize(spotRaw,'Spot'),linear=normalize(linearRaw,'Linear');
  updateBookCard('spot',spot);updateBookCard('futures',linear);
- $('bookUpdated').textContent='Bitget V3 snapshots '+new Date().toLocaleTimeString()+' · '+sym+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
+ $('bookUpdated').textContent='Bybit V5 snapshots '+new Date().toLocaleTimeString()+' · '+sym+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
 }
 function oiChange(rows){
  if(!Array.isArray(rows)||rows.length<2)return NaN;
@@ -1035,13 +1027,13 @@ async function load(){
   const workerOiChanges=workerOiAsset?.changes||{};
   const workerOiAt=Date.parse(workerOiResult.data?.collectedAt||'');
   const workerOiFresh=Number.isFinite(workerOiAt)&&Date.now()-workerOiAt>=-30000&&Date.now()-workerOiAt<=20*60*1000;
-  const bitgetOi1=workerOiFresh&&workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
-  const bitgetOi4=workerOiFresh&&workerOiChanges['4h']?.available?Number(workerOiChanges['4h'].changePercent):NaN;
-  const bitgetOi24=workerOiFresh&&workerOiChanges['24h']?.available?Number(workerOiChanges['24h'].changePercent):NaN;
+  const bybitOi1=workerOiFresh&&workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
+  const bybitOi4=workerOiFresh&&workerOiChanges['4h']?.available?Number(workerOiChanges['4h'].changePercent):NaN;
+  const bybitOi24=workerOiFresh&&workerOiChanges['24h']?.available?Number(workerOiChanges['24h'].changePercent):NaN;
   const validOiFallback=(r,maxAge)=>r.ok&&Array.isArray(r.data)&&r.data.length>=2&&Number.isFinite(Number(r.data.at(-1)?.timestamp))&&Date.now()-Number(r.data.at(-1).timestamp)>=-30000&&Date.now()-Number(r.data.at(-1).timestamp)<=maxAge;
-  const o1=Number.isFinite(bitgetOi1)?bitgetOi1:(validOiFallback(data.oi1,2*60*60*1000)?oiChange(data.oi1.data):NaN);
-  const o4=Number.isFinite(bitgetOi4)?bitgetOi4:(validOiFallback(data.oi4,5*60*60*1000)?oiChange(data.oi4.data):NaN);
-  const o1d=Number.isFinite(bitgetOi24)?bitgetOi24:(validOiFallback(data.oi1d,26*60*60*1000)?oiChange(data.oi1d.data):NaN);
+  const o1=Number.isFinite(bybitOi1)?bybitOi1:(validOiFallback(data.oi1,2*60*60*1000)?oiChange(data.oi1.data):NaN);
+  const o4=Number.isFinite(bybitOi4)?bybitOi4:(validOiFallback(data.oi4,5*60*60*1000)?oiChange(data.oi4.data):NaN);
+  const o1d=Number.isFinite(bybitOi24)?bybitOi24:(validOiFallback(data.oi1d,26*60*60*1000)?oiChange(data.oi1d.data):NaN);
   const flowParts=[
    {v:sp?flowImbalance(sp,60):NaN,w:1.2},{v:sp?flowImbalance(sp,240):NaN,w:1.5},{v:data.spot1d.ok?flowImbalance(data.spot1d.data,1):NaN,w:1.8},
    {v:fu?flowImbalance(fu,60):NaN,w:1},{v:fu?flowImbalance(fu,240):NaN,w:1.2},{v:data.futures1d.ok?flowImbalance(data.futures1d.data,1):NaN,w:1.5}
@@ -1062,9 +1054,9 @@ async function load(){
   }
   const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
   const fund=tick?Number(tick.fundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
-  setMetric('oi1',o1,Number.isFinite(bitgetOi1)?'Bitget V3 historical OI · 1H':'Binance historical OI fallback · 1H',pct);
-  setMetric('oi4',o4,Number.isFinite(bitgetOi4)?'Bitget V3 historical OI · 4H':'Binance historical OI fallback · 4H',pct);
-  setMetric('oi1d',o1d,Number.isFinite(bitgetOi24)?'Bitget V3 historical OI · 24H':'Binance historical OI fallback · 1D',pct);
+  setMetric('oi1',o1,Number.isFinite(bybitOi1)?'Bybit V5 historical OI · 1H':'Binance historical OI fallback · 1H',pct);
+  setMetric('oi4',o4,Number.isFinite(bybitOi4)?'Bybit V5 historical OI · 4H':'Binance historical OI fallback · 4H',pct);
+  setMetric('oi1d',o1d,Number.isFinite(bybitOi24)?'Bybit V5 historical OI · 24H':'Binance historical OI fallback · 1D',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
   const validRows=(r,min,maxAgeMs)=>{if(!r.ok||!Array.isArray(r.data)||r.data.length<min||!r.data.every(k=>Array.isArray(k)&&k.length>10&&[0,2,3,4,5,7,10].every(i=>Number.isFinite(Number(k[i])))))return false;const latestTs=Math.max(...r.data.map(k=>Number(k[0]))),age=Date.now()-latestTs;return Number.isFinite(latestTs)&&age>=-30000&&age<=maxAgeMs;};
   setCoreSourceHealth('spot_1m',validRows(data.spot,240,3*60*1000));
@@ -1082,7 +1074,7 @@ async function load(){
   $('positionScore').textContent=Number.isFinite(positionScore)?positionScore+'/100':'--';
   if(Number.isFinite(positionScore))color($('positionScore'),positionScore>55?1:positionScore<45?-1:0);
   $('positionNote').textContent=Number.isFinite(posRaw)?'24H price change + OI expansion/contraction context':'Insufficient price/OI data';
-  $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · '+(tickerPayload.fundingSource||tickerPayload.source)+' · '+Number(tick.fundingRateInterval||0)+'h interval · '+new Date(tickerPayload.observedAt).toLocaleTimeString():'Unavailable — Bitget V3 funding field missing/stale; excluded from score';
+  $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · '+(tickerPayload.fundingSource||tickerPayload.source)+' · '+Number(tick.fundingRateInterval||0)+'h interval · '+new Date(tickerPayload.observedAt).toLocaleTimeString():'Unavailable — Bybit V5 fundingRate missing/stale; excluded from score';
   $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
   const change=tick?Number(tick.priceChangePercent):NaN;
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
@@ -1101,7 +1093,7 @@ async function load(){
    $('reason').textContent='No valid directional inputs are available. Score is withheld rather than guessing.';
   }
   const failed=results.filter(([,r])=>!r.ok).map(([k,r])=>k+': '+r.error);
-  const workerOiPeriods=[bitgetOi1,bitgetOi4,bitgetOi24].filter(Number.isFinite).length;
+  const workerOiPeriods=[bybitOi1,bybitOi4,bybitOi24].filter(Number.isFinite).length;
   const oiSourceNote=workerOiPeriods?' · Bybit OI history '+workerOiPeriods+'/3 periods':' · Binance OI history fallback';
   $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):' · All REST sources responded')+oiSourceNote;
   $('conn').textContent=failed.length?'REST partially connected':'REST data connected';$('conn').className='status '+(failed.length?'yellow':'green');
