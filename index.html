@@ -99,8 +99,8 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 </div><div class="note" style="margin-top:10px">Scores are analytical context, not trade signals. OI expansion alone is not bullish or bearish; it is interpreted alongside price change. Missing data is excluded.</div></section>
 <section class="panel"><h2>Live Aggressive Flow · Rolling 5 Minutes · Bybit Server Collector</h2>
  <div class="grid">
-  <div class="metric"><div class="label">Spot live net taker flow</div><div class="value" id="liveSpotFlow">--</div><div class="small" id="liveSpotFlowNote">Connecting trade stream…</div></div>
-  <div class="metric"><div class="label">Futures live net taker flow</div><div class="value" id="liveFuturesFlow">--</div><div class="small" id="liveFuturesFlowNote">Connecting trade stream…</div></div>
+  <div class="metric"><div class="label">Spot live net taker flow</div><div class="value" id="liveSpotFlow">--</div><div class="small" id="liveSpotFlowNote">Waiting for Bybit server 5m Spot flow…</div></div>
+  <div class="metric"><div class="label">Futures live net taker flow</div><div class="value" id="liveFuturesFlow">--</div><div class="small" id="liveFuturesFlowNote">Waiting for Bybit server 5m Futures flow…</div></div>
  </div>
  <div class="note" style="margin-top:10px">Bybit publicTrade WebSocket events are aggregated server-side into a rolling five-minute window. Positive net notional means aggressive buys exceeded sells in the observed Bybit feed; negative means sells exceeded buys. The window persists across browser refreshes while the server collector continues running.</div>
 </section>
@@ -572,7 +572,7 @@ function renderAlerts(){
   ' <span class="small">· '+(x.origin||'Browser')+'</span></div><div class="alert-detail">'+x.detail+'</div></div><div class="alert-time">'+new Date(x.time).toLocaleTimeString()+'</div></div>'
  ).join(''):'<div class="small">No alerts received yet. Cloudflare evaluates BTCUSDT and ETHUSDT every 15 minutes; the top-30 browser scan runs only while this page is active.</div>';
  if(serverAlertMeta.lastEvaluatedAt&&$('alertStatus'))$('alertStatus').textContent='Cloudflare evaluated '+new Date(serverAlertMeta.lastEvaluatedAt).toLocaleTimeString()+
-  ' · server archive status is shown separately above · 15m schedule';
+  ' · persistent KV archive status is displayed separately above · Browser scan runs only while this page is open';
 }
 async function loadServerAlerts(){
  const r=await settled(CRYPTO_WORKER_API+'/alerts?limit=100');
