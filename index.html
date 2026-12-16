@@ -335,12 +335,19 @@ async function refreshCollectorStatus(){
 }
 async function startBackendCollector(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/start');
- if(r.ok&&r.data?.ok){
-  backendCollectorStarted=true;
-  if($('collectorStatus'))$('collectorStatus').textContent='Collector start accepted · Bybit Spot and Linear streams initializing…';
-  await Promise.all([refreshCollectorStatus(),refreshBackendFlow(),refreshBackendLiquidations(),refreshBackendPositioning()]);
+ if(r.ok&&r.data&&typeof r.data==='object'){
+  backendCollectorStarted=!!r.data.collector?.ok;
+  await Promise.all([
+   refreshCollectorStatus(),refreshBackendFlow(),refreshBackendLiquidations(),refreshBackendPositioning(),
+   load(),loadOrderBook(),loadPositioning(),loadSweeps()
+  ]);
+  const streamState=r.data.collector?.ok?'Bybit server collector started':'Bybit collector stream startup incomplete';
+  const snapshotState=r.data.snapshotRefreshed?' · REST snapshot refreshed via Bybit V5':
+   r.data.snapshotError?' · REST snapshot refresh failed: '+r.data.snapshotError:' · REST snapshot already current';
+  if($('collectorStatus'))$('collectorStatus').textContent=streamState+snapshotState;
  }else{
   if($('collectorStatus'))$('collectorStatus').textContent='Collector start failed · '+(r.error||r.data?.errors?.join(' · ')||'unavailable')+' · Cron will retry every 15m';
+  await Promise.all([load(),loadOrderBook(),loadPositioning(),loadSweeps()]);
  }
 }
 
@@ -1121,7 +1128,7 @@ $('clearAlertsBtn').onclick=clearIntelligenceAlerts;
 $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
-loadAlertStorage();loadServerAlerts();load();connectLiq();connectAggTrades();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin();startBackendCollector();
+loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
 setInterval(loadMultiCoin,5*60*1000);
 setInterval(loadPositioning,5*60*1000);
