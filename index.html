@@ -135,9 +135,9 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 </section>
 <section class="panel"><h2>Market Positioning · Public Account Data</h2>
  <div class="grid">
-  <div class="metric"><div class="label">Global Long/Short Account Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
-  <div class="metric"><div class="label">Global Long Accounts</div><div class="value" id="globalLongPct">--</div><div class="small">Share of accounts with net long positions</div></div>
-  <div class="metric"><div class="label">Global Short Accounts</div><div class="value" id="globalShortPct">--</div><div class="small">Share of accounts with net short positions</div></div>
+  <div class="metric"><div class="label">Bitget Active Account L/S Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
+  <div class="metric"><div class="label">Bitget Active Long Accounts</div><div class="value" id="globalLongPct">--</div><div class="small">Estimated share derived from long/short ratio</div></div>
+  <div class="metric"><div class="label">Bitget Active Short Accounts</div><div class="value" id="globalShortPct">--</div><div class="small">Estimated share derived from long/short ratio</div></div>
   <div class="metric"><div class="label">Taker Buy/Sell Ratio · 30m</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
   <div class="metric"><div class="label">Taker Buy Volume · 30m</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
   <div class="metric"><div class="label">Taker Sell Volume · 30m</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
@@ -271,7 +271,7 @@ async function refreshBackendPositioning(){
    $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
    $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
    $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
-   $('globalLSNote').textContent='Bitget platform active futures account ratio · '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
+   $('globalLSNote').textContent='Bitget active accounts · normalized shares derived from raw longShortAccountRatio · '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
   }
  }
  if(flow.ok&&flow.data?.ok){
