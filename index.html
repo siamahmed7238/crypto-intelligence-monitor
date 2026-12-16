@@ -182,10 +182,10 @@ const coreSourceHealth=Object.fromEntries(CORE_HEALTH_KEYS.map(key=>[key,null]))
 function setCoreSourceHealth(key,ok){if(Object.prototype.hasOwnProperty.call(coreSourceHealth,key)){coreSourceHealth[key]={ok:!!ok,checkedAt:Date.now()};renderCoreDataQuality();}}
 function renderCoreDataQuality(){
  const el=$('dataQuality'),note=$('dataQualityNote');if(!el||!note)return;
- const now=Date.now(),fresh=CORE_HEALTH_KEYS.map(key=>coreSourceHealth[key]).filter(x=>x&&now-x.checkedAt<=300000);
+ const now=Date.now(),fresh=CORE_HEALTH_KEYS.map(key=>coreSourceHealth[key]).filter(x=>x&&now-x.checkedAt<=20*60*1000);
  const healthy=fresh.filter(x=>x.ok).length,failed=fresh.filter(x=>!x.ok).length,pending=10-fresh.length;
  el.textContent=pending===0?Math.round(healthy/10*100)+'/100':'--';color(el,pending===0?healthy/10*100:0);
- note.textContent=healthy+'/10 primary feeds healthy · '+failed+' failed · '+pending+' pending/stale (5m freshness)';
+ note.textContent=healthy+'/10 primary feeds healthy · '+failed+' failed · '+pending+' pending/stale (20m freshness)';
 }
 let backendCollectorStarted=false;
 let serverAlertHistory=[],serverAlertMeta={};
@@ -993,7 +993,9 @@ async function loadOrderBook(){
   const d=r.data;
   if(!r.ok)return {ok:false,source:'Bybit V5 '+market,error:r.error||'Worker request failed'};
   if(!d||d.ok!==true||!Array.isArray(d.bids)||!Array.isArray(d.asks)||!d.bids.length||!d.asks.length)return {ok:false,source:d?.source||'Bybit V5 '+market,error:d?.error||'Invalid order-book payload'};
-  return {ok:true,data:{bids:d.bids,asks:d.asks},source:d.source||'Bybit V5 '+market,levels:market==='Spot'?'50 max':'100 max'};
+  const stamp=Number(d.exchangeTimestamp),age=Date.now()-stamp;
+  if(!Number.isFinite(stamp)||age< -30000||age>60000)return {ok:false,source:d.source||'Bybit V5 '+market,error:'Exchange order-book timestamp stale or invalid'};
+  return {ok:true,data:{bids:d.bids,asks:d.asks},source:d.source||'Bybit V5 '+market,levels:'bids '+Number(d.levels?.bids||d.bids.length)+' / asks '+Number(d.levels?.asks||d.asks.length)};
  };
  const spot=normalize(spotRaw,'Spot'),linear=normalize(linearRaw,'Linear');
  updateBookCard('spot',spot);updateBookCard('futures',linear);
@@ -1044,7 +1046,9 @@ async function load(){
   const flowRaw=flowParts.length?flowParts.reduce((s,x)=>s+x.v*x.w,0)/flowParts.reduce((s,x)=>s+x.w,0):NaN;
   const flowScore=Number.isFinite(flowRaw)?Math.round(Math.max(0,Math.min(100,50+flowRaw*2.5))):NaN;
   const tickerPayload=data.ticker.ok&&data.ticker.data?.ok===true?data.ticker.data:null;
-  const tick=tickerPayload?.ticker||null;
+  const tickerObservedAt=Date.parse(tickerPayload?.observedAt||'');
+  const tickerFresh=Number.isFinite(tickerObservedAt)&&Date.now()-tickerObservedAt>=-30000&&Date.now()-tickerObservedAt<=120000;
+  const tick=tickerFresh?tickerPayload?.ticker||null:null;
   const priceChange=tick?Number(tick.priceChangePercent):NaN;
   const oiParts=[o1,o4,o1d].filter(Number.isFinite);
   let posRaw=NaN;
@@ -1059,7 +1063,7 @@ async function load(){
   setMetric('oi4',o4,Number.isFinite(bybitOi4)?'Bybit historical OI size · 4H':'Binance historical OI fallback · 4H',pct);
   setMetric('oi1d',o1d,Number.isFinite(bybitOi24)?'Bybit historical OI size · 24H':'Binance historical OI fallback · 1D',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
-  const validRows=(r,min)=>r.ok&&Array.isArray(r.data)&&r.data.length>=min;
+  const validRows=(r,min)=>r.ok&&Array.isArray(r.data)&&r.data.length>=min&&r.data.every(k=>Array.isArray(k)&&k.length>10&&[0,2,3,4,5,7,10].every(i=>Number.isFinite(Number(k[i]))));
   setCoreSourceHealth('spot_1m',validRows(data.spot,240));
   setCoreSourceHealth('futures_1m',validRows(data.futures,240));
   setCoreSourceHealth('spot_1d',validRows(data.spot1d,1));
@@ -1067,7 +1071,7 @@ async function load(){
   setCoreSourceHealth('oi_1h',Number.isFinite(o1));
   setCoreSourceHealth('oi_4h',Number.isFinite(o4));
   setCoreSourceHealth('oi_24h',Number.isFinite(o1d));
-  setCoreSourceHealth('ticker_funding',!!tick&&Number.isFinite(fund)&&Number.isFinite(price));
+  setCoreSourceHealth('ticker_funding',!!tickerFresh&&!!tick&&Number.isFinite(fund)&&Number.isFinite(price));
   renderCoreDataQuality();
   $('flowScore').textContent=Number.isFinite(flowScore)?flowScore+'/100':'--';
   if(Number.isFinite(flowScore))color($('flowScore'),flowScore>55?1:flowScore<45?-1:0);
