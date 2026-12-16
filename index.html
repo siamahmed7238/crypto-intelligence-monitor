@@ -67,11 +67,11 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  </div>
  <div class="table-wrap" style="overflow-x:auto;margin-top:12px">
   <table class="multi-table" style="min-width:1040px">
-   <thead><tr><th>Coin</th><th>Score</th><th>Price</th><th>24H</th><th>24H Quote Vol</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding · Binance</th><th>Taker B/S</th><th>Activity</th></tr></thead>
+   <thead><tr><th>Coin</th><th>Score</th><th>Price</th><th>24H</th><th>24H Quote Vol</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding · Bybit</th><th>Account L/S</th><th>Activity</th></tr></thead>
    <tbody id="multiCoinRows"><tr><td colspan="13" class="small">Waiting for first scan…</td></tr></tbody>
   </table>
  </div>
- <div class="note" style="margin-top:10px">Universe: highest 24H quote-volume eligible crypto USDT perpetuals, excluding stablecoin bases and non-crypto/TradFi contracts. Per-symbol 1H candles, OI history and 5m taker buy/sell history are collected in small batches. Scanner-table Funding is Binance USDⓈ-M premiumIndex; the main Current Funding card uses Bybit V5 linear ticker. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce per-coin quality.</div>
+ <div class="note" style="margin-top:10px">Universe: Bybit V5 eligible USDT linear perpetual contracts ranked by 24H turnover. Per-symbol 1H candles, historical OI, ticker funding and Bybit account long/short ratio are used. Account ratio describes the Bybit account sample; it is not taker buy/sell volume and does not identify whales or institutions. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce per-coin quality.</div>
 </section>
 <section class="panel" id="alertEnginePanel">
  <div class="row top">
@@ -82,7 +82,9 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Alerts today</div><div class="value" id="alertCount">0</div></div>
   <div class="metric"><div class="label">Active alert types</div><div class="value" id="alertTypes">0</div></div>
  </div>
- <div id="alertRows" style="margin-top:10px"><div class="small">No alerts yet. The engine evaluates new market scans.</div></div>
+ <div class="metric" style="margin-top:10px"><div class="label">Cloudflare KV · Server Alert Archive</div><div class="small" id="serverAlertArchiveStatus">Checking persistent archive…</div></div>
+  <div id="serverAlertRows" style="display:grid;gap:6px;margin-top:8px"><div class="small">Loading server-saved alerts…</div></div>
+  <div id="alertRows" style="margin-top:10px"><div class="small">No alerts yet. The engine evaluates new market scans.</div></div>
  <div class="note" style="margin-top:10px">Cloudflare evaluates BTCUSDT and ETHUSDT on each 15-minute Cron, applies freshness checks and a 45-minute per-symbol/type cooldown, and stores up to 200 alerts in KV for 30 days. This server archive continues to update while the browser is closed. The separate top-30 scanner rules and browser notifications still require this page to be active. Cloudflare archive storage does not itself send a phone push notification.</div>
 </section>
 <section class="panel">
@@ -95,22 +97,22 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">Aggressive Flow</div><div class="value" id="flowScore">--</div><div class="small" id="flowNote">Waiting for flow data</div></div>
  <div class="metric"><div class="label">Positioning Context</div><div class="value" id="positionScore">--</div><div class="small" id="positionNote">Waiting for price and OI</div></div>
 </div><div class="note" style="margin-top:10px">Scores are analytical context, not trade signals. OI expansion alone is not bullish or bearish; it is interpreted alongside price change. Missing data is excluded.</div></section>
-<section class="panel"><h2>Live Aggressive Flow · Rolling 5 Minutes</h2>
+<section class="panel"><h2>Live Aggressive Flow · Rolling 5 Minutes · Bybit Server Collector</h2>
  <div class="grid">
   <div class="metric"><div class="label">Spot live net taker flow</div><div class="value" id="liveSpotFlow">--</div><div class="small" id="liveSpotFlowNote">Connecting trade stream…</div></div>
   <div class="metric"><div class="label">Futures live net taker flow</div><div class="value" id="liveFuturesFlow">--</div><div class="small" id="liveFuturesFlowNote">Connecting trade stream…</div></div>
  </div>
- <div class="note" style="margin-top:10px">Real-time aggregate trades, classified by taker side. Positive = aggressive buys; negative = aggressive sells. Rolling five-minute window; resets when the page is refreshed or the symbol changes.</div>
+ <div class="note" style="margin-top:10px">Bybit publicTrade WebSocket events are aggregated server-side into a rolling five-minute window. Positive net notional means aggressive buys exceeded sells in the observed Bybit feed; negative means sells exceeded buys. The window persists across browser refreshes while the server collector continues running.</div>
 </section>
 <section class="panel"><h2>Spot CVD · Bybit Spot</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Waiting for persistent Bybit server CVD</div></div>
- <div class="metric"><div class="label">1D rolling (24H) net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
+ <div class="metric"><div class="label" id="spot1dLabel">1D rolling (24H) · Partial History</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
 </div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. History starts when the server collector was activated; older trades are not backfilled. During initial collection, 1H, 4H and 1D totals may match because the same available trades fall inside all three windows. Active trade minutes and elapsed history span are shown separately. History span does not guarantee gap-free WebSocket uptime; check collector connection status and last-message time as well.</div></section>
 <section class="panel"><h2>Futures CVD · Bybit Linear Perpetual</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
- <div class="metric"><div class="label">1D rolling (24H) net taker flow</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Waiting for persistent Bybit server CVD</div></div>
+ <div class="metric"><div class="label" id="fut1dLabel">1D rolling (24H) · Partial History</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Waiting for persistent Bybit server CVD</div></div>
 </div><div class="note">Rolling Bybit public-trade CVD; minute-bucket precision. The 1D card represents a rolling 24-hour window, not the current calendar day.</div></section>
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
@@ -138,9 +140,9 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Bybit Linear Long/Short Holder Ratio</div><div class="value" id="globalLSRatio">--</div><div class="small" id="globalLSNote">Loading positioning data…</div></div>
   <div class="metric"><div class="label">Bybit Long-holder Share</div><div class="value" id="globalLongPct">--</div><div class="small">Share reported by Bybit V5 account-ratio endpoint</div></div>
   <div class="metric"><div class="label">Bybit Short-holder Share</div><div class="value" id="globalShortPct">--</div><div class="small">Share reported by Bybit V5 account-ratio endpoint</div></div>
-  <div class="metric"><div class="label">Taker Buy/Sell Ratio · 30m</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
-  <div class="metric"><div class="label">Taker Buy Volume · 30m</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
-  <div class="metric"><div class="label">Taker Sell Volume · 30m</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
+  <div class="metric"><div class="label">Bybit Account Long/Short Ratio</div><div class="value" id="takerRatio30">--</div><div class="small" id="takerRatioNote">Loading taker volume…</div></div>
+  <div class="metric"><div class="label">Long Account Share</div><div class="value" id="takerBuy30">--</div><div class="small">Base-asset units</div></div>
+  <div class="metric"><div class="label">Short Account Share</div><div class="value" id="takerSell30">--</div><div class="small">Base-asset units</div></div>
   <div class="metric"><div class="label">Positioning Risk Signal</div><div class="value" id="positioningSignal">--</div><div class="small" id="positioningSignalNote">Waiting for backend positioning context…</div></div>
  </div>
  <div class="small" id="positioningUpdated">Positioning data not updated yet.</div>
@@ -173,7 +175,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <div class="small" id="liqStatus">Waiting for server-side liquidation data…</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
 </main>
-<footer>Public market data only; no exchange login, API key or order placement. Current Funding, main REST ticker, historical OI, 5m sweep candles and Order Book snapshots use Bybit V5 public APIs; 1m/1D Spot and Futures candles and the Multi-Coin Funding column still use Binance public APIs in the browser scanner. The 10-feed Data Quality score covers Binance 1m/1D Spot and Futures candles, Bybit OI 1H/4H/24H, Bybit ticker/funding and Bybit Spot/Linear order books; optional feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; history starts at collector activation. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Uptime is since the current WebSocket connection; recorded trade gaps are inferred from exchange timestamps and do not guarantee gap-free coverage. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
+<footer>Public market data only; no exchange login, API key or order placement. Current Funding, main REST ticker, historical OI, 5m sweep candles and Order Book snapshots use Bybit V5 public APIs; Spot/Linear candles, ticker/funding, OI history, order books, sweep detection and the Multi-Coin Scanner use Bybit V5 public APIs through the Cloudflare Worker. The 10-feed Data Quality score covers Bybit V5 Spot/Linear 1m and 1D candles, Bybit historical OI 1H/4H/24H, Bybit ticker/funding and Bybit Spot/Linear order books; optional feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; history starts at collector activation. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Collector uptime combines persisted connection-session timing and recent exchange WebSocket messages; observed gaps are per-symbol trade-timestamp gaps over 90 seconds and do not prove complete feed coverage. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
@@ -205,42 +207,31 @@ function renderBackendSweep(type,scan){
  note.textContent=detail+' · '+age+vol+' · Bybit 5m';
 }
 async function refreshBackendFlow(){
- const sym=$('symbol').value.trim().toUpperCase();
- const cvdIds=['spot1','spot4','spot1d','fut1','fut4','fut1d'];
+ const sym=$('symbol').value.trim().toUpperCase(),cvdIds=['spot1','spot4','spot1d','fut1','fut4','fut1d'];
  if(!/^(BTC|ETH)USDT$/.test(sym)){
-  for(const id of cvdIds){
-   $(id).textContent='--';$(id).className='value';
-   $(id+'n').textContent='Persistent Bybit CVD currently supports BTCUSDT and ETHUSDT only';
-  }
-  if($('liveSpotFlowNote'))$('liveSpotFlowNote').textContent='Bybit server CVD supports BTCUSDT and ETHUSDT only';
-  if($('liveFuturesFlowNote'))$('liveFuturesFlowNote').textContent='Bybit server CVD supports BTCUSDT and ETHUSDT only';
-  return;
+  for(const id of cvdIds){$(id).textContent='--';$(id).className='value';$(id+'n').textContent='Bybit persistent CVD currently covers BTCUSDT and ETHUSDT only';}
+  $('liveSpotFlow').textContent='--';$('liveFuturesFlow').textContent='--';
+  $('liveSpotFlowNote').textContent='Server-side Bybit CVD supports BTC/ETH only';$('liveFuturesFlowNote').textContent='Server-side Bybit CVD supports BTC/ETH only';
+  $('spot1dLabel').textContent='1D rolling (24H) · Unavailable';$('fut1dLabel').textContent='1D rolling (24H) · Unavailable';return;
  }
  const r=await settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym));
- if(!r.ok||!r.data?.ok){
-  for(const id of cvdIds){
-   if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';
-  }
-  return;
- }
- const markets=r.data.markets||{};
+ if(!r.ok||!r.data?.ok){for(const id of cvdIds){if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';}return;}
+ const markets=r.data.markets||{},s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
  const describeWindow=x=>{
-  const span=Number(x.historySpanPct)||0;
-  const active=Number(x.activeTradeMinutes)||0;
-  const expected=Number(x.expectedMinutes)||0;
-  const trades=Number(x.trades)||0;
-  return 'Bybit · history span '+span.toFixed(1)+'% since collector start · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · rolling';
+  const span=Number(x?.historySpanPct)||0,active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0;
+  return (x?.windowMature===true?'window age reached':'PARTIAL HISTORY')+' · elapsed since collector start '+span.toFixed(1)+'% · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades; elapsed span is not proof of gap-free coverage';
  };
- const apply=(id,x)=>{
-  if(!x||!Number.isFinite(Number(x.netUsd)))return;
-  setMetric(id,Number(x.netUsd),describeWindow(x));
- };
- const s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
- apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);
- apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
- const s5=s['30m'],f5=f['30m'];
- if($('liveSpotFlowNote')&&s5)$('liveSpotFlowNote').textContent=describeWindow(s5);
- if($('liveFuturesFlowNote')&&f5)$('liveFuturesFlowNote').textContent=describeWindow(f5);
+ const apply=(id,x)=>{if(!x||!Number.isFinite(Number(x.netUsd))){$(id).textContent='--';$(id+'n').textContent='CVD window unavailable';return;}setMetric(id,Number(x.netUsd),'Bybit server CVD · '+describeWindow(x));};
+ apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
+ $('spot1dLabel').textContent='1D rolling (24H) · '+(s['24h']?.windowMature===true?'24H span reached':'PARTIAL HISTORY '+(Number(s['24h']?.historySpanPct)||0).toFixed(1)+'%');
+ $('fut1dLabel').textContent='1D rolling (24H) · '+(f['24h']?.windowMature===true?'24H span reached':'PARTIAL HISTORY '+(Number(f['24h']?.historySpanPct)||0).toFixed(1)+'%');
+ const s5=s['5m'],f5=f['5m'];
+ for(const [x,id,noteId] of [[s5,'liveSpotFlow','liveSpotFlowNote'],[f5,'liveFuturesFlow','liveFuturesFlowNote']]){
+  if(x&&Number.isFinite(Number(x.netUsd))){
+   $(id).textContent=fmt(Number(x.netUsd));color($(id),Number(x.netUsd));
+   $(noteId).textContent='Bybit server · '+Number(x.trades||0).toLocaleString()+' trades · Buy '+fmt(Number(x.buyUsd)||0)+' · Sell '+fmt(Number(x.sellUsd)||0)+' · '+Number(x.activeTradeMinutes||0)+'/5 active trade minutes';
+  }else $(noteId).textContent='No trade records yet in the rolling 5m window';
+ }
 }
 async function refreshBackendLiquidations(){
  const sym=$('symbol').value.trim().toUpperCase();
@@ -258,42 +249,17 @@ async function refreshBackendLiquidations(){
 }
 async function refreshBackendPositioning(){
  const sym=$('symbol').value.trim().toUpperCase();
- if(!/^(BTC|ETH)USDT$/.test(sym))return;
- const [latest,flow,signal]=await Promise.all([
-  settled(CRYPTO_WORKER_API+'/latest'),
-  settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym)),
-  settled(CRYPTO_WORKER_API+'/market-intelligence?symbol='+encodeURIComponent(sym))
- ]);
- if(latest.ok){
-  const ratio=latest.data?.assets?.[sym]?.accountRatio;
-  if(ratio&&Number.isFinite(Number(ratio.buyRatio))&&Number.isFinite(Number(ratio.sellRatio))){
-   const long=Number(ratio.buyRatio),short=Number(ratio.sellRatio),ls=short>0?long/short:NaN;
-   $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
-   $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
-   $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
-   $('globalLSNote').textContent='Bybit linear position holders · buyRatio/sellRatio shares normalized by their sum · '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
-  }else{
-   $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent=latest.data?.assets?.[sym]?.accountRatioError||'Bybit account-ratio data unavailable';
-   $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';
-  }
+ if(!/^(BTC|ETH)USDT$/.test(sym)){
+  $('positioningSignal').textContent='Not available';$('positioningSignalNote').textContent='Server crowding context currently covers BTCUSDT and ETHUSDT';return;
  }
- if(flow.ok&&flow.data?.ok){
-  const x=flow.data.markets?.futures?.intervals?.['30m'];
-  if(x&&Number(x.trades)>0){
-   const buy=Number(x.buyQty),sell=Number(x.sellQty),ratio=sell>0?buy/sell:NaN;
-   $('takerRatio30').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';color($('takerRatio30'),ratio>1?1:ratio<1?-1:0);
-   $('takerRatioNote').textContent='Bybit Futures aggressor flow · '+Number(x.activeTradeMinutes||0)+' active trade minutes of '+Number(x.expectedMinutes||0)+' in rolling 30m';
-   $('takerBuy30').textContent=baseVol(buy);$('takerSell30').textContent=baseVol(sell);
-  }
- }
+ const signal=await settled(CRYPTO_WORKER_API+'/market-intelligence?symbol='+encodeURIComponent(sym));
  if(signal.ok&&signal.data?.ok){
-  const d=signal.data;
-  $('positioningSignal').textContent=d.crowding||'Mixed';
-  $('positioningSignal').className='value '+(String(d.crowding||'').includes('risk')?'yellow':'');
-  $('positioningSignalNote').textContent=(d.crowdingReason||'')+' · Flow: '+(d.flowAlignment||'Incomplete');
- }
- if($('positioningUpdated'))$('positioningUpdated').textContent='Backend refresh '+new Date().toLocaleTimeString()+' · '+sym+' · Bybit linear account ratio · Bybit trade flow';
+  const d=signal.data;$('positioningSignal').textContent=d.crowding||'Mixed';
+  $('positioningSignal').className='value '+(String(d.crowding||'').includes('risk')?'yellow':'green');
+  $('positioningSignalNote').textContent=(d.crowdingReason||'')+' · '+(d.flowAlignment||'');
+ }else{$('positioningSignal').textContent='Unavailable';$('positioningSignalNote').textContent=signal.error||signal.data?.error||'Server positioning context unavailable';}
 }
+
 function durationText(seconds){
  if(seconds===null||seconds===undefined||!Number.isFinite(Number(seconds)))return 'n/a';
  const n=Math.max(0,Math.floor(Number(seconds))),d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60),s=n%60;
@@ -302,49 +268,37 @@ function durationText(seconds){
 function renderStreamTelemetry(stream,stateId,noteId){
  const el=$(stateId),note=$(noteId);if(!el||!note)return;
  const health=stream?.health||(!stream?.connected?'disconnected':'unknown');
- el.textContent=health.toUpperCase();
- el.className='value '+(health==='healthy'?'green':health==='disconnected'?'red':'yellow');
- note.textContent='Current socket '+(stream?.connected?'open':'closed')+
-  ' · uptime '+durationText(stream?.uptimeSec)+
-  ' · last message '+durationText(stream?.lastMessageAgeSec)+' ago'+
-  ' · last trade '+durationText(stream?.lastTradeAgeSec)+' ago'+
-  ' · reconnects '+Number(stream?.reconnectCount||0);
+ el.textContent=health.toUpperCase();el.className='value '+(health==='healthy'?'green':health==='disconnected'?'red':'yellow');
+ const evidence=stream?.connectionEvidence||'No heartbeat evidence',uptime=Number(stream?.totalUptimeSec||stream?.uptimeSec||0);
+ const symbolGaps=Object.entries(stream?.symbols||{}).map(([symbol,x])=>symbol+' '+Number(x.gapCount||0)+' gaps').join(' · ');
+ note.textContent=evidence+' · current session '+durationText(stream?.uptimeSec)+' · cumulative observed uptime '+durationText(uptime)+
+  ' · last message '+durationText(stream?.lastMessageAgeSec)+' ago · last trade '+durationText(stream?.lastTradeAgeSec)+' ago · reconnects '+
+  Number(stream?.reconnectCount||0)+(symbolGaps?' · '+symbolGaps:'');
 }
 async function refreshCollectorStatus(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/status');
- if(!r.ok||r.data?.ok!==true){
-  if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||r.data?.error||'invalid response');
-  return;
- }
+ if(!r.ok||r.data?.ok!==true){if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||r.data?.error||'invalid response');return;}
  const d=r.data,con=d.connections||{},spot=con.spot||{},linear=con.linear||{};
- renderStreamTelemetry(spot,'collectorSpotState','collectorSpotNote');
- renderStreamTelemetry(linear,'collectorLinearState','collectorLinearNote');
- const reconnects=Number(spot.reconnectCount||0)+Number(linear.reconnectCount||0);
- const gaps=Number(spot.gapCount||0)+Number(linear.gapCount||0);
+ renderStreamTelemetry(spot,'collectorSpotState','collectorSpotNote');renderStreamTelemetry(linear,'collectorLinearState','collectorLinearNote');
+ const reconnects=Number(spot.reconnectCount||0)+Number(linear.reconnectCount||0),gaps=Number(spot.gapCount||0)+Number(linear.gapCount||0);
  $('collectorReconnects').textContent=String(reconnects);
- $('collectorReconnectsNote').textContent='Spot '+Number(spot.reconnectCount||0)+' · Linear '+Number(linear.reconnectCount||0)+' · persistent counts';
+ $('collectorReconnectsNote').textContent='Spot '+Number(spot.reconnectCount||0)+' · Linear '+Number(linear.reconnectCount||0)+' · persisted connection events';
  $('collectorGaps').textContent=String(gaps);
  const longest=Math.max(Number(spot.longestObservedGapSec||0),Number(linear.longestObservedGapSec||0));
  $('collectorGapsNote').textContent='Spot '+Number(spot.gapCount||0)+' · Linear '+Number(linear.gapCount||0)+' · longest observed '+durationText(longest);
- $('collectorTelemetryNote').textContent='Recovery state: '+String(d.recoveryState||'unknown')+
-  ' · newest trade '+durationText(d.lastTradeAgeSec)+' ago'+
-  ' · counted gap = >90 seconds between consecutive Bybit trade timestamps for the same symbol and stream';
+ $('collectorTelemetryNote').textContent='Recovery state: '+String(d.recoveryState||'unknown')+' · newest message '+durationText(d.lastMessageAgeSec)+
+  ' ago · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
  $('collectorStatus').textContent='Bybit server collector · Spot '+(spot.health||'unknown')+' · Linear '+(linear.health||'unknown')+
-  (d.checkedAt?' · checked '+new Date(d.checkedAt).toLocaleTimeString():'')+
-  (spot.lastClose?' · Spot last close '+spot.lastClose:'')+(linear.lastClose?' · Linear last close '+linear.lastClose:'');
+  (d.checkedAt?' · checked '+new Date(d.checkedAt).toLocaleTimeString():'')+(spot.lastClose?' · Spot last close '+spot.lastClose:'')+(linear.lastClose?' · Linear last close '+linear.lastClose:'');
 }
 async function startBackendCollector(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/start');
  if(r.ok&&r.data&&typeof r.data==='object'){
   backendCollectorStarted=!!r.data.collector?.ok;
-  await Promise.all([
-   refreshCollectorStatus(),refreshBackendFlow(),refreshBackendLiquidations(),refreshBackendPositioning(),
-   load(),loadOrderBook(),loadPositioning(),loadSweeps()
-  ]);
-  const streamState=r.data.collector?.ok?'Bybit server collector started':'Bybit collector stream startup incomplete';
-  const snapshotState=r.data.snapshotRefreshed?' · REST snapshot refreshed via Bybit V5':
-   r.data.snapshotError?' · REST snapshot refresh failed: '+r.data.snapshotError:' · REST snapshot already current';
-  if($('collectorStatus'))$('collectorStatus').textContent=streamState+snapshotState;
+  const streamState=r.data.collector?.ok?'Collector start request accepted':'Collector start/recovery incomplete';
+  const snapshotState=r.data.snapshotRefreshed?' · REST snapshot refreshed via Bybit V5':r.data.snapshotError?' · REST snapshot refresh failed: '+r.data.snapshotError:' · REST snapshot already current';
+  if($('collectorTelemetryNote'))$('collectorTelemetryNote').textContent=streamState+snapshotState+' · health is based on subsequent persisted heartbeat/status checks';
+  await Promise.all([refreshCollectorStatus(),refreshBackendFlow(),refreshBackendLiquidations(),refreshBackendPositioning(),load(),loadOrderBook(),loadPositioning(),loadSweeps()]);
  }else{
   if($('collectorStatus'))$('collectorStatus').textContent='Collector start failed · '+(r.error||r.data?.errors?.join(' · ')||'unavailable')+' · Cron will retry every 15m';
   await Promise.all([load(),loadOrderBook(),loadPositioning(),loadSweeps()]);
@@ -394,63 +348,7 @@ function renderLiveFlow(type){
  color(value,state.net);
  note.textContent=state.count+' aggTrade events · Buy '+fmt(state.buy)+' · Sell '+fmt(state.sell);
 }
-function addAggTrade(type,event){
- const state=flowState[type];
- const price=Number(event.p),qty=Number(event.q);
- const time=Number(event.T||event.E||Date.now());
- if(!Number.isFinite(price)||!Number.isFinite(qty)||price<=0||qty<=0)return;
- const usd=price*qty;
- const isBuy=!event.m;
- const signed=isBuy?usd:-usd;
- state.rows.push({time,usd,signed,isBuy});
- state.net+=signed;
- if(isBuy)state.buy+=usd;else state.sell+=usd;
- state.count++;
- pruneFlow(type);
- renderLiveFlow(type);
-}
-function resetLiveFlow(){
- for(const type of ['spot','futures']){
-  Object.assign(flowState[type],{rows:[],head:0,net:0,buy:0,sell:0,count:0});
-  renderLiveFlow(type);
- }
-}
-function setAggStatus(type,message){
- const id=type==='spot'?'liveSpotFlowNote':'liveFuturesFlowNote';
- const el=$(id);if(el&&flowState[type].count===0)el.textContent=message;
-}
-function connectAggSocket(type,sym){
- const base=type==='spot'?'wss://stream.binance.com:443/ws/':'wss://fstream.binance.com/market/ws/';
- const ws=new WebSocket(base+sym+'@aggTrade');
- aggSockets[type]=ws;
- ws.onopen=()=>{if(aggSymbol===sym)setAggStatus(type,'Live trade stream connected · collecting 5-minute flow')};
- ws.onmessage=ev=>{
-  if(aggSymbol!==sym)return;
-  try{const event=JSON.parse(ev.data);if(event.e==='aggTrade')addAggTrade(type,event)}catch{}
- };
- ws.onerror=()=>{if(aggSymbol===sym)setAggStatus(type,'Trade stream error · reconnecting')};
- ws.onclose=()=>{
-  if(aggSymbol===sym){
-   setAggStatus(type,'Trade stream disconnected · reconnecting');
-   setTimeout(()=>{if(aggSymbol===sym)connectAggSocket(type,sym)},5000);
-  }
- };
-}
-function connectAggTrades(){
- const sym=$('symbol').value.trim().toLowerCase();
- if(!/^[a-z0-9]{5,20}$/.test(sym))return;
- if(aggSymbol===sym&&Object.values(aggSockets).some(ws=>ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)))return;
- aggSymbol=sym;
- for(const type of ['spot','futures']){
-  const old=aggSockets[type];
-  if(old){old.onclose=null;old.close();aggSockets[type]=null}
- }
- resetLiveFlow();
- setAggStatus('spot','Connecting Spot aggregate trades…');
- setAggStatus('futures','Connecting Futures aggregate trades…');
- connectAggSocket('spot',sym);
- connectAggSocket('futures',sym);
-}
+function connectAggTrades(){aggSymbol=$('symbol').value.trim().toLowerCase();refreshBackendFlow();}
 function orderBookStats(book){
  if(!book||!Array.isArray(book.bids)||!Array.isArray(book.asks)||!book.bids.length||!book.asks.length)throw Error('Invalid order book response');
  const bestBid=Number(book.bids[0][0]),bestAsk=Number(book.asks[0][0]);
@@ -587,75 +485,13 @@ function priceText(n){
  if(!Number.isFinite(n))return "--";
  return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
-const multiStableBases=new Set(['USDT','USDC','BUSD','TUSD','FDUSD','USDP','DAI','USDE','USD1','USDS','UST','USTC']);
 let multiScanBusy=false,multiCoinRows=[],multiLastScan=0;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const finite=(v)=>Number.isFinite(Number(v))?Number(v):NaN;
 function pctCell(v){return Number.isFinite(v)?(v>=0?'+':'')+v.toFixed(2)+'%':'--'}
 function ratioCell(v){return Number.isFinite(v)?v.toFixed(2)+'x':'--'}
 function scoreFromSignal(v){return Number.isFinite(v)?Math.round(50+50*clamp(v,-1,1)):NaN}
-function oiDelta(rows,backHours){
- if(!Array.isArray(rows)||rows.length<2)return NaN;
- const last=rows[rows.length-1],lastTime=Number(last.timestamp),lastValue=Number(last.sumOpenInterestValue);
- let base=null;
- if(backHours===1){
-  const candidate=rows[rows.length-2],gap=lastTime-Number(candidate.timestamp);
-  if(gap>=45*60*1000&&gap<=90*60*1000)base=candidate;
- }else{
-  let bestGap=Infinity;
-  for(let i=0;i<rows.length-1;i++){
-   const gap=lastTime-Number(rows[i].timestamp),deviation=Math.abs(gap-4*60*60*1000);
-   if(gap>=3.5*60*60*1000&&gap<=4.5*60*60*1000&&deviation<bestGap){base=rows[i];bestGap=deviation}
-  }
- }
- if(!base)return NaN;
- const baseValue=Number(base.sumOpenInterestValue);
- return Number.isFinite(lastValue)&&Number.isFinite(baseValue)&&baseValue>0?(lastValue/baseValue-1)*100:NaN;
-}
-function coinMetrics(symbol,ticker,funding,klines,oiRows,takerRows){
- const closed=Array.isArray(klines)?klines.slice(0,-1):[];
- const last=closed[closed.length-1],prev=closed[closed.length-2],fourBack=closed[closed.length-5];
- const close=last?Number(last[4]):NaN;
- const change1h=last&&prev&&Number(prev[4])>0?(close/Number(prev[4])-1)*100:NaN;
- const change4h=last&&fourBack&&Number(fourBack[4])>0?(close/Number(fourBack[4])-1)*100:NaN;
- let volumeSpike=NaN;
- if(closed.length>=25){
-  const prior=closed.slice(-25,-1).map(k=>Number(k[7]));
-  const recent=Number(closed[closed.length-1][7]);
-  const avg=prior.every(Number.isFinite)?prior.reduce((a,b)=>a+b,0)/prior.length:NaN;
-  if(Number.isFinite(avg)&&avg>0&&Number.isFinite(recent))volumeSpike=recent/avg;
- }
- const oi1h=oiDelta(oiRows,1),oi4h=oiDelta(oiRows,4);
- const buy=takerRows.reduce((s,x)=>s+Number(x.buyVol||0),0);
- const sell=takerRows.reduce((s,x)=>s+Number(x.sellVol||0),0);
- const takerRatio=sell>0?buy/sell:NaN;
- const change24=Number(ticker.priceChangePercent);
- const quoteVolume=Number(ticker.quoteVolume);
- const fundingPct=Number(funding?.lastFundingRate)*100;
- const markPrice=Number(funding?.markPrice);
- const momentumSignal=Number.isFinite(change1h)&&Number.isFinite(change4h)&&Number.isFinite(change24)
-  ?clamp(.25*change1h/2+.45*change4h/4+.30*change24/10,-1,1):NaN;
- const momentumScore=scoreFromSignal(momentumSignal);
- const volumeScore=Number.isFinite(volumeSpike)?Math.round(clamp(volumeSpike/3,0,1)*100):NaN;
- const takerSignal=Number.isFinite(takerRatio)?clamp((takerRatio-1)*1.5,-1,1):NaN;
- const oiExpansion=Number.isFinite(oi1h)&&oi1h>0;
- const priceDirection=Number.isFinite(change1h)?Math.sign(change1h):0;
- const positioningSignal=Number.isFinite(takerSignal)
-  ?clamp(.70*takerSignal+.30*(oiExpansion?priceDirection:0),-1,1):NaN;
- const positioningScore=scoreFromSignal(positioningSignal);
- const components=[
-  {v:momentumScore,w:.45},{v:volumeScore,w:.25},{v:positioningScore,w:.30}
- ].filter(x=>Number.isFinite(x.v));
- const score=components.length>=2?Math.round(components.reduce((s,x)=>s+x.v*x.w,0)/components.reduce((s,x)=>s+x.w,0)):NaN;
- const quality=[Number.isFinite(change24),Number.isFinite(change1h)&&Number.isFinite(change4h),Number.isFinite(volumeSpike),Number.isFinite(oi1h),Number.isFinite(takerRatio),Number.isFinite(fundingPct)].filter(Boolean).length/6*100;
- const early=Number.isFinite(change1h)&&Number.isFinite(change4h)&&change1h>=.5&&change4h>0&&Number.isFinite(volumeSpike)&&volumeSpike>=1.5;
- const oiSurge=Number.isFinite(oi1h)&&oi1h>=1.5;
- const fundingExtreme=Number.isFinite(fundingPct)&&Math.abs(fundingPct)>=.05;
- const takerBuy=Number.isFinite(takerRatio)&&takerRatio>=1.25;
- const takerSell=Number.isFinite(takerRatio)&&takerRatio<=.80;
- return {symbol,price:Number(ticker.lastPrice),markPrice,change24,change1h,change4h,quoteVolume,volumeSpike,oi1h,oi4h,fundingPct,takerRatio,buy,sell,momentumScore,volumeScore,positioningScore,score,quality,early,oiSurge,fundingExtreme,takerBuy,takerSell};
-}
-function coinTag(label,kind){return '<span class="coin-tag '+kind+'">'+label+'</span>'}
+
 function renderMultiCoin(){
  const filter=$('multiFilter').value,sort=$('multiSort').value;
  let rows=multiCoinRows.slice();
@@ -674,13 +510,13 @@ function renderMultiCoin(){
   if(x.early)tags.push(coinTag('EARLY','hot'));
   if(Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5)tags.push(coinTag('VOL '+x.volumeSpike.toFixed(1)+'x','hot'));
   if(x.oiSurge)tags.push(coinTag('OI SURGE','up'));
-  if(x.takerBuy)tags.push(coinTag('TAKER BUY','up'));
-  if(x.takerSell)tags.push(coinTag('TAKER SELL','down'));
+  if(x.accountLong)tags.push(coinTag('LONG ACCOUNT SKEW','up'));
+  if(x.accountShort)tags.push(coinTag('SHORT ACCOUNT SKEW','down'));
   if(x.fundingExtreme)tags.push(coinTag('FUNDING HOT','hot'));
   if(!tags.length)tags.push(coinTag('NORMAL',''));
   return '<tr><td><button type="button" class="coin-select" data-symbol="'+x.symbol+'">'+x.symbol+'</button><div class="small">Data '+Math.round(x.quality)+'%</div></td>'+
    '<td class="multi-score '+scClass+'">'+sc+'</td><td>'+priceText(x.price)+'</td><td>'+pctCell(x.change24)+'</td><td>'+fmt(x.quoteVolume)+'</td><td>'+pctCell(x.change1h)+'</td><td>'+pctCell(x.change4h)+'</td>'+
-   '<td>'+ratioCell(x.volumeSpike)+'</td><td>'+pctCell(x.oi1h)+'</td><td>'+pctCell(x.oi4h)+'</td><td>'+pctCell(x.fundingPct)+'</td><td>'+ratioCell(x.takerRatio)+'</td><td><div class="coin-tags">'+tags.join('')+'</div></td></tr>';
+   '<td>'+ratioCell(x.volumeSpike)+'</td><td>'+pctCell(x.oi1h)+'</td><td>'+pctCell(x.oi4h)+'</td><td>'+pctCell(x.fundingPct)+'</td><td>'+ratioCell(x.accountLsRatio)+'</td><td><div class="coin-tags">'+tags.join('')+'</div></td></tr>';
  }).join(''):'<tr><td colspan="11" class="small">No coins match this filter, or required data is not available.</td></tr>';
 }
 async function mapPool(items,concurrency,worker){
@@ -690,55 +526,25 @@ async function mapPool(items,concurrency,worker){
  });
  await Promise.all(workers);return out;
 }
-async function loadMultiCoin(){
- if(multiScanBusy)return;
- multiScanBusy=true;
+async function loadMultiCoin(forceRefresh=false){
+ if(multiScanBusy)return;multiScanBusy=true;
  const btn=$('multiScanBtn');btn.disabled=true;btn.textContent='Scanning…';
- $('multiCoinStatus').textContent='Loading Binance Futures universe, 24H tickers and funding…';
+ $('multiCoinStatus').textContent='Loading Bybit V5 top USDT linear perpetual markets and positioning data…';
  try{
-  const [exchange,tickers,fundingResult]=await Promise.all([
-   settled('https://fapi.binance.com/fapi/v1/exchangeInfo'),
-   settled('https://fapi.binance.com/fapi/v1/ticker/24hr'),
-   settled('https://fapi.binance.com/fapi/v1/premiumIndex')
-  ]);
-  if(!exchange.ok||!tickers.ok||!fundingResult.ok)throw Error('Universe API unavailable: '+[exchange,tickers,fundingResult].filter(x=>!x.ok).map(x=>x.error).join(' · '));
-  const contracts=exchange.data.symbols||[];
-  const eligible=new Set(contracts.filter(x=>x.status==='TRADING'&&x.quoteAsset==='USDT'&&x.contractType==='PERPETUAL'&&x.underlyingType==='COIN'&&!multiStableBases.has(x.baseAsset)).map(x=>x.symbol));
-  const tickerRows=Array.isArray(tickers.data)?tickers.data:[];
-  const fundingMap=new Map((Array.isArray(fundingResult.data)?fundingResult.data:[]).map(x=>[x.symbol,x]));
-  const universe=tickerRows.filter(x=>eligible.has(x.symbol)&&Number(x.quoteVolume)>0&&Number.isFinite(Number(x.lastPrice)))
-   .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)).slice(0,30);
-  if(!universe.length)throw Error('No eligible USDT crypto perpetuals were returned');
-  $('multiCoinStatus').textContent='Deep scan of '+universe.length+' high-volume contracts · 4 workers · fetching 1H candles, OI and taker flow…';
-  const details=await mapPool(universe,4,async ticker=>{
-   const sym=ticker.symbol;
-   const [klines,oi,taker]=await Promise.all([
-    settled('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1h&limit=26'),
-    settled('https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'),
-    settled('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol='+sym+'&period=5m&limit=6')
-   ]);
-   const funding=fundingMap.get(sym);
-   const row=coinMetrics(sym,ticker,funding,klines.ok?klines.data:[],oi.ok?oi.data:[],taker.ok?taker.data:[]);
-   row.sourceErrors=[!klines.ok?klines.error:null,!oi.ok?oi.error:null,!taker.ok?taker.error:null].filter(Boolean);
-   return row;
-  });
-  multiCoinRows=details.filter(x=>x&&!x.error);
+  const result=await settled(CRYPTO_WORKER_API+'/scanner'+(forceRefresh?'?refresh=1':''));
+  if(!result.ok||result.data?.ok!==true)throw Error(result.error||result.data?.error||'Bybit scanner request failed');
+  const data=result.data;multiCoinRows=Array.isArray(data.rows)?data.rows:[];
   evaluateIntelligenceAlerts(multiCoinRows);
-  const withEarly=multiCoinRows.filter(x=>x.early).length;
-  const withVolume=multiCoinRows.filter(x=>Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5).length;
-  $('multiScanned').textContent=multiCoinRows.length+'/'+universe.length;
-  $('multiEarly').textContent=String(withEarly);
-  $('multiVolume').textContent=String(withVolume);
-  renderMultiCoin();
-  multiLastScan=Date.now();
-  const apiErrors=multiCoinRows.reduce((n,x)=>n+x.sourceErrors.length,0);
-  $('multiCoinStatus').textContent='Updated '+new Date(multiLastScan).toLocaleTimeString()+' · '+multiCoinRows.length+'/'+universe.length+' coins · '+apiErrors+' per-symbol source errors';
- }catch(error){
-  $('multiCoinStatus').textContent='Scan failed: '+error.message;
-  if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="11" class="small">Scanner could not load data. Press Scan Now to retry.</td></tr>';
- }finally{
-  multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';
- }
+  $('multiScanned').textContent=multiCoinRows.length+'/'+Number(data.universeCount||multiCoinRows.length);
+  $('multiEarly').textContent=String(multiCoinRows.filter(x=>x.early).length);
+  $('multiVolume').textContent=String(multiCoinRows.filter(x=>Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5).length);
+  renderMultiCoin();multiLastScan=Date.parse(data.collectedAt)||Date.now();
+  const errors=multiCoinRows.reduce((n,x)=>n+(Array.isArray(x.sourceErrors)?x.sourceErrors.length:0),0);
+  $('multiCoinStatus').textContent='Bybit V5 · '+multiCoinRows.length+'/'+Number(data.universeCount||multiCoinRows.length)+' contracts · '+errors+
+   ' source errors · '+(data.cacheHit?'cached':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+' · account ratio is not taker flow';
+ }catch(error){$('multiCoinStatus').textContent='Bybit scanner unavailable: '+error.message;
+  if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="13" class="small">Scanner could not load Bybit V5 data. Press Scan Now to retry.</td></tr>';
+ }finally{multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';}
 }
 
 let alertHistory=[],alertCooldowns={},alertLastScanDate='';
@@ -771,20 +577,29 @@ function renderAlerts(){
 async function loadServerAlerts(){
  const r=await settled(CRYPTO_WORKER_API+'/alerts?limit=100');
  if(!r.ok||r.data?.ok!==true){
-  if($('alertStatus'))$('alertStatus').textContent='Cloudflare alert archive unavailable · '+(r.error||r.data?.error||'invalid response');
-  return;
+  $('serverAlertArchiveStatus').textContent='Cloudflare KV archive unavailable · '+(r.error||r.data?.error||'invalid response');
+  $('serverAlertRows').innerHTML='<div class="small">Server archive could not be verified.</div>';return;
  }
  serverAlertHistory=Array.isArray(r.data.alerts)?r.data.alerts:[];
- serverAlertMeta={lastEvaluatedAt:r.data.lastEvaluatedAt||null,cadenceMinutes:r.data.cadenceMinutes||15};
+ serverAlertMeta={lastEvaluatedAt:r.data.lastEvaluatedAt||null,cadenceMinutes:r.data.cadenceMinutes||15,
+  alertCount:Number(r.data.alertCount??serverAlertHistory.length),storage:r.data.storage||'Cloudflare KV'};
+ const evaluated=serverAlertMeta.lastEvaluatedAt?new Date(serverAlertMeta.lastEvaluatedAt).toLocaleString():'not yet evaluated';
+ $('serverAlertArchiveStatus').textContent='Archive: '+(r.data.archiveStatus||'unknown')+' · '+serverAlertMeta.alertCount+
+  ' server alert(s) stored · last evaluation '+evaluated+' · Cron every '+serverAlertMeta.cadenceMinutes+'m · '+serverAlertMeta.storage;
+ $('serverAlertRows').innerHTML=serverAlertHistory.length?serverAlertHistory.slice(0,8).map(x=>
+  '<div class="alert-row"><div><div class="alert-title"><span class="alert-kind '+(x.level==='risk'?'down':'hot')+'">'+x.type+'</span>'+x.symbol+
+  ' <span class="small">· Cloudflare KV</span></div><div class="alert-detail">'+x.detail+'</div></div><div class="alert-time">'+new Date(x.time).toLocaleTimeString()+'</div></div>'
+ ).join(''):'<div class="small">0 server alerts saved. KV archive is present and the scheduled evaluator has run; no server-side rule crossed its threshold at the last evaluation. Browser alerts are separate.</div>';
  renderAlerts();
 }
+
 function alertRules(row){
  const rules=[];
  if(row.early)rules.push({type:'EARLY MOMENTUM',level:'signal',detail:'1H '+pctCell(row.change1h)+' · 4H '+pctCell(row.change4h)+' · Volume '+ratioCell(row.volumeSpike)});
  if(Number.isFinite(row.volumeSpike)&&row.volumeSpike>=2)rules.push({type:'VOLUME SURGE',level:'signal',detail:'Last closed 1H volume is '+row.volumeSpike.toFixed(2)+'x its prior 24H hourly average'});
  if(Number.isFinite(row.oi1h)&&row.oi1h>=1.5)rules.push({type:'OI SURGE',level:'signal',detail:'Open interest value increased '+pctCell(row.oi1h)+' over approximately 1H'});
- if(Number.isFinite(row.takerRatio)&&row.takerRatio>=1.5)rules.push({type:'TAKER BUY PRESSURE',level:'signal',detail:'Buy/Sell taker ratio '+row.takerRatio.toFixed(2)+'x over the sampled 5m windows'});
- if(Number.isFinite(row.takerRatio)&&row.takerRatio<=.67)rules.push({type:'TAKER SELL PRESSURE',level:'risk',detail:'Buy/Sell taker ratio '+row.takerRatio.toFixed(2)+'x over the sampled 5m windows'});
+ if(row.accountLong)rules.push({type:'LONG ACCOUNT SKEW',level:'risk',detail:'Bybit account long/short ratio '+ratioCell(row.accountLsRatio)+' · account positioning, not taker flow'});
+ if(row.accountShort)rules.push({type:'SHORT ACCOUNT SKEW',level:'risk',detail:'Bybit account long/short ratio '+ratioCell(row.accountLsRatio)+' · account positioning, not taker flow'});
  if(Number.isFinite(row.fundingPct)&&Math.abs(row.fundingPct)>=.05)rules.push({type:'EXTREME FUNDING',level:'risk',detail:'Funding '+pctCell(row.fundingPct)+' · crowded positioning risk may be elevated'});
  if(Number.isFinite(row.score)&&row.score>=75&&row.quality>=66)rules.push({type:'HIGH INTELLIGENCE SCORE',level:'signal',detail:'Score '+row.score+'/100 · data quality '+Math.round(row.quality)+'%'});
  if(Number.isFinite(row.score)&&row.score<=25&&row.quality>=66)rules.push({type:'LOW INTELLIGENCE SCORE',level:'risk',detail:'Score '+row.score+'/100 · bearish activity bias, not a trade signal'});
@@ -837,8 +652,8 @@ async function loadTechnical(){
  const sym=$("symbol").value.trim().toUpperCase(),interval=$("techInterval").value;
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
  const [history,vwapHistory]=await Promise.all([
-  settled("https://fapi.binance.com/fapi/v1/klines?symbol="+sym+"&interval="+interval+"&limit=260"),
-  settled("https://fapi.binance.com/fapi/v1/klines?symbol="+sym+"&interval=5m&limit=288")
+  settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval="+encodeURIComponent(interval)+"&limit=260"),
+  settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval=5m&limit=288")
  ]);
  if($("symbol").value.trim().toUpperCase()!==sym)return;
  if(!history.ok||!Array.isArray(history.data)){
@@ -885,36 +700,27 @@ async function loadTechnical(){
  $("technicalUpdated").textContent="Updated "+new Date().toLocaleString()+" · "+sym+" · "+interval+" · "+closed.length+" closed candles";
 }
 async function loadPositioning(){
- const sym=$('symbol').value.trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
- const supportsBybit=/^(BTC|ETH)USDT$/.test(sym);
- const taker=supportsBybit
-  ?{ok:false,error:'Bybit server trade-flow panel supplies BTC/ETH positioning volume'}
-  :await settled('https://fapi.binance.com/futures/data/takerlongshortRatio?symbol='+sym+'&period=5m&limit=6');
+ const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
+ const result=await settled(CRYPTO_WORKER_API+'/account-ratio?symbol='+encodeURIComponent(sym));
  if($('symbol').value.trim().toUpperCase()!==sym)return;
- if(!supportsBybit){
-  $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent='Bybit holder-ratio feed currently supports BTCUSDT and ETHUSDT only';
-  $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';
+ const ratio=result.ok&&result.data?.ok?result.data.data:null;
+ if(!ratio||!Number.isFinite(Number(ratio.buyRatio))||!Number.isFinite(Number(ratio.sellRatio))){
+  $('globalLSRatio').textContent='Unavailable';$('globalLSNote').textContent=result.error||result.data?.error||'Bybit account-ratio data unavailable for '+sym;
+  $('globalLongPct').textContent='--';$('globalShortPct').textContent='--';$('takerRatio30').textContent='--';
+  $('takerBuy30').textContent='--';$('takerSell30').textContent='--';$('takerRatioNote').textContent='No valid Bybit account-ratio response';
+  $('positioningUpdated').textContent='Bybit account-ratio unavailable · '+sym;return;
  }
- const takerRows=taker.ok&&Array.isArray(taker.data)?taker.data:[];
- if(takerRows.length){
-  const buy=takerRows.reduce((sum,x)=>sum+Number(x.buyVol||0),0);
-  const sell=takerRows.reduce((sum,x)=>sum+Number(x.sellVol||0),0);
-  const ratio=sell>0?buy/sell:NaN;
-  $('takerRatio30').textContent=Number.isFinite(ratio)?ratio.toFixed(3)+'x':'--';
-  color($('takerRatio30'),ratio>1?1:ratio<1?-1:0);
-  $('takerRatioNote').textContent='Binance USDⓈ-M taker history · latest 6 × 5m samples';
-  $('takerBuy30').textContent=baseVol(buy);
-  $('takerSell30').textContent=baseVol(sell);
- }else if(!supportsBybit){
-  $('takerRatio30').textContent='Unavailable';$('takerRatioNote').textContent=taker.error||'No recent taker-volume data';
-  $('takerBuy30').textContent='--';$('takerSell30').textContent='--';
- }
- const parts=[];
- if(!supportsBybit)parts.push('Bybit holder ratio supports BTC/ETH only');
- if(!takerRows.length&&!supportsBybit)parts.push('Binance taker volume unavailable');
- $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+(parts.length?' · '+parts.join(' · '):' · Bybit account ratio and server trade-flow data');
+ const long=Number(ratio.buyRatio),short=Number(ratio.sellRatio),ls=short>0?long/short:NaN;
+ $('globalLSRatio').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('globalLSRatio'),ls>1?1:ls<1?-1:0);
+ $('globalLongPct').textContent=displayPct(long);color($('globalLongPct'),long>0.5?1:long<0.5?-1:0);
+ $('globalShortPct').textContent=displayPct(short);color($('globalShortPct'),short>0.5?1:short<0.5?-1:0);
+ $('globalLSNote').textContent=(ratio.population||ratio.source)+' · sample timestamp '+new Date(Number(ratio.timestamp)).toLocaleTimeString();
+ $('takerRatio30').textContent=Number.isFinite(ls)?ls.toFixed(3)+'x':'--';color($('takerRatio30'),ls>1?1:ls<1?-1:0);
+ $('takerBuy30').textContent=displayPct(long);$('takerSell30').textContent=displayPct(short);
+ $('takerRatioNote').textContent='Bybit account ratio · not aggressor taker Buy/Sell volume';
+ $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · Bybit V5 account-ratio endpoint';
 }
+
 function detectSweep(klines,lookback=20,scanCount=6){
  if(!Array.isArray(klines)||klines.length<lookback+scanCount+1)return {error:'Not enough candle history'};
  const lastClosed=klines.length-2;
@@ -961,25 +767,18 @@ function renderSweep(type,result){
  note.textContent=detail+' · '+age+vol;
 }
 async function loadSweeps(){
- const sym=$('symbol').value.trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
+ const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
  const backend=await settled(CRYPTO_WORKER_API+'/sweeps?symbol='+encodeURIComponent(sym));
  const backendAsset=backend.ok?backend.data?.assets?.[sym]:null;
  if(backendAsset?.spot?.available&&backendAsset?.futures?.available){
-  renderBackendSweep('spot',backendAsset.spot);
-  renderBackendSweep('futures',backendAsset.futures);
-  $('sweepUpdated').textContent='Backend snapshot '+new Date(backend.data.collectedAt).toLocaleTimeString()+' · '+sym+' · Bybit 5m Spot/Futures';
-  return;
+  renderBackendSweep('spot',backendAsset.spot);renderBackendSweep('futures',backendAsset.futures);
+  $('sweepUpdated').textContent='Bybit V5 backend snapshot '+new Date(backend.data.collectedAt).toLocaleTimeString()+' · '+sym+' · Spot and Linear Futures 5m';return;
  }
- const [spot,futures]=await Promise.all([
-  settled('https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=5m&limit=100'),
-  settled('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=5m&limit=100')
- ]);
- if($('symbol').value.trim().toUpperCase()!==sym)return;
- renderSweep('spot',spot);
- renderSweep('futures',futures);
- $('sweepUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · Binance browser fallback · Spot and USDⓈ-M Futures · 5m';
+ const reason=backend.error||backend.data?.error||'No Bybit server sweep snapshot for this symbol';
+ renderBackendSweep('spot',{available:false,error:reason});renderBackendSweep('futures',{available:false,error:reason});
+ $('sweepUpdated').textContent='Bybit V5 sweep unavailable · no Binance fallback is used';
 }
+
 async function loadOrderBook(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
@@ -1010,119 +809,81 @@ function setMetric(id,n,note,formatter=fmt){
  $(id+'n').textContent=Number.isFinite(n)?note:'Unavailable — excluded from score';
 }
 async function load(){
- const sym=$('symbol').value.trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g. BTCUSDT');return}
- $('symbolTitle').textContent=sym;$('conn').textContent='Updating market data…';$('refresh').disabled=true;
+ const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g. BTCUSDT');return;}
+ $('symbolTitle').textContent=sym;$('conn').textContent='Updating Bybit V5 market data…';$('refresh').disabled=true;
  const urls=[
-  ['spot','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=240'],
-  ['futures','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=240'],
-  ['spot1d','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1d&limit=1'],
-  ['futures1d','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1d&limit=1'],
-  ['oi1d','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1d&limit=2'], 
-  ['oi1','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'],
-  ['oi4','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=4h&limit=5'],
+  ['spot',CRYPTO_WORKER_API+'/klines?category=spot&symbol='+encodeURIComponent(sym)+'&interval=1m&limit=240'],
+  ['futures',CRYPTO_WORKER_API+'/klines?category=linear&symbol='+encodeURIComponent(sym)+'&interval=1m&limit=240'],
+  ['spot1d',CRYPTO_WORKER_API+'/klines?category=spot&symbol='+encodeURIComponent(sym)+'&interval=1d&limit=2'],
+  ['futures1d',CRYPTO_WORKER_API+'/klines?category=linear&symbol='+encodeURIComponent(sym)+'&interval=1d&limit=2'],
   ['ticker',CRYPTO_WORKER_API+'/ticker?symbol='+encodeURIComponent(sym)]
  ];
  try{
-  const [results,workerOiResult]=await Promise.all([
-   Promise.all(urls.map(async ([key,url])=>[key,await settled(url)])),
-   settled(CRYPTO_WORKER_API+'/oi-history')
+  const [results,workerOiResult,flowResult]=await Promise.all([
+   Promise.all(urls.map(async([key,url])=>[key,await settled(url)])),
+   settled(CRYPTO_WORKER_API+'/oi-history?symbol='+encodeURIComponent(sym)),
+   /^(BTC|ETH)USDT$/.test(sym)?settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym)):Promise.resolve({ok:false,error:'Persistent Bybit CVD supports BTC/ETH only'})
   ]);
-  const data=Object.fromEntries(results);
-  const sp=data.spot.ok?data.spot.data:null,fu=data.futures.ok?data.futures.data:null;
-  const workerOiAsset=workerOiResult.ok?workerOiResult.data?.assets?.[sym]:null;
-  const workerOiChanges=workerOiAsset?.changes||{};
-  const workerOiAt=Date.parse(workerOiResult.data?.collectedAt||'');
-  const workerOiFresh=Number.isFinite(workerOiAt)&&Date.now()-workerOiAt>=-30000&&Date.now()-workerOiAt<=20*60*1000;
-  const bybitOi1=workerOiFresh&&workerOiChanges['1h']?.available?Number(workerOiChanges['1h'].changePercent):NaN;
-  const bybitOi4=workerOiFresh&&workerOiChanges['4h']?.available?Number(workerOiChanges['4h'].changePercent):NaN;
-  const bybitOi24=workerOiFresh&&workerOiChanges['24h']?.available?Number(workerOiChanges['24h'].changePercent):NaN;
-  const validOiFallback=(r,maxAge)=>r.ok&&Array.isArray(r.data)&&r.data.length>=2&&Number.isFinite(Number(r.data.at(-1)?.timestamp))&&Date.now()-Number(r.data.at(-1).timestamp)>=-30000&&Date.now()-Number(r.data.at(-1).timestamp)<=maxAge;
-  const o1=Number.isFinite(bybitOi1)?bybitOi1:(validOiFallback(data.oi1,2*60*60*1000)?oiChange(data.oi1.data):NaN);
-  const o4=Number.isFinite(bybitOi4)?bybitOi4:(validOiFallback(data.oi4,5*60*60*1000)?oiChange(data.oi4.data):NaN);
-  const o1d=Number.isFinite(bybitOi24)?bybitOi24:(validOiFallback(data.oi1d,26*60*60*1000)?oiChange(data.oi1d.data):NaN);
-  const flowParts=[
-   {v:sp?flowImbalance(sp,60):NaN,w:1.2},{v:sp?flowImbalance(sp,240):NaN,w:1.5},{v:data.spot1d.ok?flowImbalance(data.spot1d.data,1):NaN,w:1.8},
-   {v:fu?flowImbalance(fu,60):NaN,w:1},{v:fu?flowImbalance(fu,240):NaN,w:1.2},{v:data.futures1d.ok?flowImbalance(data.futures1d.data,1):NaN,w:1.5}
-  ].filter(x=>Number.isFinite(x.v));
-  const flowRaw=flowParts.length?flowParts.reduce((s,x)=>s+x.v*x.w,0)/flowParts.reduce((s,x)=>s+x.w,0):NaN;
-  const flowScore=Number.isFinite(flowRaw)?Math.round(Math.max(0,Math.min(100,50+flowRaw*2.5))):NaN;
-  const tickerPayload=data.ticker.ok&&data.ticker.data?.ok===true?data.ticker.data:null;
-  const tickerObservedAt=Date.parse(tickerPayload?.observedAt||'');
+  const data=Object.fromEntries(results);if($('symbol').value.trim().toUpperCase()!==sym)return;
+  const workerOiAsset=workerOiResult.ok?workerOiResult.data?.assets?.[sym]:null,workerOiChanges=workerOiAsset?.changes||{};
+  const workerOiAt=Date.parse(workerOiResult.data?.collectedAt||''),workerOiFresh=Number.isFinite(workerOiAt)&&Date.now()-workerOiAt>=-30000&&Date.now()-workerOiAt<=20*60*1000;
+  const oiValue=key=>workerOiFresh&&workerOiChanges[key]?.available?Number(workerOiChanges[key].changePercent):NaN;
+  const o1=oiValue('1h'),o4=oiValue('4h'),o1d=oiValue('24h');
+  const tickerPayload=data.ticker.ok&&data.ticker.data?.ok===true?data.ticker.data:null,tickerObservedAt=Date.parse(tickerPayload?.observedAt||'');
   const tickerFresh=Number.isFinite(tickerObservedAt)&&Date.now()-tickerObservedAt>=-30000&&Date.now()-tickerObservedAt<=120000;
-  const tick=tickerFresh?tickerPayload?.ticker||null:null;
-  const priceChange=tick?Number(tick.priceChangePercent):NaN;
-  const oiParts=[o1,o4,o1d].filter(Number.isFinite);
-  let posRaw=NaN;
-  if(Number.isFinite(priceChange)&&oiParts.length){
-   const oiAvg=oiParts.reduce((a,b)=>a+b,0)/oiParts.length;
-   // OI expansion confirms participation; contraction is neutral, not automatically bearish/bullish.
-   posRaw=oiAvg>0?Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.min(1,Math.abs(oiAvg)/2):0;
-  }
-  const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN;
-  const fund=tick?Number(tick.fundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
-  setMetric('oi1',o1,Number.isFinite(bybitOi1)?'Bybit V5 historical OI · 1H':'Binance historical OI fallback · 1H',pct);
-  setMetric('oi4',o4,Number.isFinite(bybitOi4)?'Bybit V5 historical OI · 4H':'Binance historical OI fallback · 4H',pct);
-  setMetric('oi1d',o1d,Number.isFinite(bybitOi24)?'Bybit V5 historical OI · 24H':'Binance historical OI fallback · 1D',pct);
+  const tick=tickerFresh?tickerPayload?.ticker||null:null,priceChange=tick?Number(tick.priceChangePercent):NaN;
+  const oiParts=[o1,o4,o1d].filter(Number.isFinite);let posRaw=NaN;
+  if(Number.isFinite(priceChange)&&oiParts.length){const oiAvg=oiParts.reduce((a,b)=>a+b,0)/oiParts.length;posRaw=oiAvg>0?Math.sign(priceChange)*Math.min(1,Math.abs(priceChange)/2)*Math.min(1,Math.abs(oiAvg)/2):0;}
+  const positionScore=Number.isFinite(posRaw)?Math.round(50+50*posRaw):NaN,fund=tick?Number(tick.fundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
+  setMetric('oi1',o1,'Bybit V5 historical OI · 1H',pct);setMetric('oi4',o4,'Bybit V5 historical OI · 4H',pct);setMetric('oi1d',o1d,'Bybit V5 historical OI · rolling 24H',pct);
   $('funding').textContent=pct(fund);color($('funding'),fund);
-  const validRows=(r,min,maxAgeMs)=>{if(!r.ok||!Array.isArray(r.data)||r.data.length<min||!r.data.every(k=>Array.isArray(k)&&k.length>10&&[0,2,3,4,5,7,10].every(i=>Number.isFinite(Number(k[i])))))return false;const latestTs=Math.max(...r.data.map(k=>Number(k[0]))),age=Date.now()-latestTs;return Number.isFinite(latestTs)&&age>=-30000&&age<=maxAgeMs;};
-  setCoreSourceHealth('spot_1m',validRows(data.spot,240,3*60*1000));
-  setCoreSourceHealth('futures_1m',validRows(data.futures,240,3*60*1000));
-  setCoreSourceHealth('spot_1d',validRows(data.spot1d,1,26*60*60*1000));
-  setCoreSourceHealth('futures_1d',validRows(data.futures1d,1,26*60*60*1000));
-  setCoreSourceHealth('oi_1h',Number.isFinite(o1));
-  setCoreSourceHealth('oi_4h',Number.isFinite(o4));
-  setCoreSourceHealth('oi_24h',Number.isFinite(o1d));
-  setCoreSourceHealth('ticker_funding',!!tickerFresh&&!!tick&&Number.isFinite(fund)&&Number.isFinite(price));
-  renderCoreDataQuality();
-  $('flowScore').textContent=Number.isFinite(flowScore)?flowScore+'/100':'--';
-  if(Number.isFinite(flowScore))color($('flowScore'),flowScore>55?1:flowScore<45?-1:0);
-  $('flowNote').textContent=Number.isFinite(flowRaw)?'Weighted taker-flow imbalance '+flowRaw.toFixed(2)+'%':'Insufficient valid CVD data';
-  $('positionScore').textContent=Number.isFinite(positionScore)?positionScore+'/100':'--';
-  if(Number.isFinite(positionScore))color($('positionScore'),positionScore>55?1:positionScore<45?-1:0);
-  $('positionNote').textContent=Number.isFinite(posRaw)?'24H price change + OI expansion/contraction context':'Insufficient price/OI data';
-  $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · '+(tickerPayload.fundingSource||tickerPayload.source)+' · '+Number(tick.fundingRateInterval||0)+'h interval · '+new Date(tickerPayload.observedAt).toLocaleTimeString():'Unavailable — Bybit V5 fundingRate missing/stale; excluded from score';
-  $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
-  const change=tick?Number(tick.priceChangePercent):NaN;
-  $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
-  const signals=[];
-  if(Number.isFinite(flowRaw))signals.push({value:flowRaw/4,weight:0.65,label:'Normalized spot/futures taker flow'});
-  if(Number.isFinite(posRaw))signals.push({value:posRaw,weight:0.35,label:'Price + OI positioning context'});
-  if(signals.length){
-   const weighted=signals.reduce((s,x)=>s+x.value*x.weight,0),total=signals.reduce((s,x)=>s+x.weight,0);
-   const score=Math.max(0,Math.min(100,Math.round(50+50*weighted/total)));
-   $('score').textContent=score+'/100';$('scorebar').style.width=score+'%';
-   $('bias').textContent=score>=62?'Bullish flow bias':score<=38?'Bearish flow bias':'Mixed / Neutral';
-   $('bias').className=score>=62?'green':score<=38?'red':'yellow';
-   $('reason').textContent=signals.map(x=>x.label).join(' · ')+' · '+signals.length+' valid signal group(s) used. Missing data is excluded, not treated as bearish or bullish.';
-  }else{
-   $('score').textContent='--/100';$('scorebar').style.width='0%';$('bias').textContent='Insufficient valid data';$('bias').className='yellow';
-   $('reason').textContent='No valid directional inputs are available. Score is withheld rather than guessing.';
+  const validRows=(r,min,maxAgeMs)=>{
+   if(!r.ok||!Array.isArray(r.data)||r.data.length<min||!r.data.every(k=>Array.isArray(k)&&k.length>=8&&[0,2,3,4,5,7].every(i=>Number.isFinite(Number(k[i])))))return false;
+   const latestTs=Math.max(...r.data.map(k=>Number(k[0]))),age=Date.now()-latestTs;return Number.isFinite(latestTs)&&age>=-30000&&age<=maxAgeMs;
+  };
+  setCoreSourceHealth('spot_1m',validRows(data.spot,240,3*60*1000));setCoreSourceHealth('futures_1m',validRows(data.futures,240,3*60*1000));
+  setCoreSourceHealth('spot_1d',validRows(data.spot1d,1,26*60*60*1000));setCoreSourceHealth('futures_1d',validRows(data.futures1d,1,26*60*60*1000));
+  setCoreSourceHealth('oi_1h',Number.isFinite(o1));setCoreSourceHealth('oi_4h',Number.isFinite(o4));setCoreSourceHealth('oi_24h',Number.isFinite(o1d));
+  setCoreSourceHealth('ticker_funding',!!tickerFresh&&!!tick&&Number.isFinite(fund)&&Number.isFinite(price));renderCoreDataQuality();
+  const flowParts=[];
+  if(flowResult.ok&&flowResult.data?.ok){
+   const markets=flowResult.data.markets||{};
+   for(const [market,weight] of [['spot',1.2],['futures',1]]){
+    const windows=markets[market]?.intervals||{};
+    for(const [key,w] of [['1h',1.2],['4h',1.5],['24h',1.8]]){
+     const x=windows[key],gross=Number(x?.buyUsd)+Number(x?.sellUsd);
+     if(x?.windowMature===true&&Number.isFinite(gross)&&gross>0&&Number.isFinite(Number(x.netUsd)))flowParts.push({v:Number(x.netUsd)/gross*100,w:weight*w,label:market+' '+key});
+    }
+   }
   }
-  const failed=results.filter(([,r])=>!r.ok).map(([k,r])=>k+': '+r.error);
-  const workerOiPeriods=[bybitOi1,bybitOi4,bybitOi24].filter(Number.isFinite).length;
-  const oiSourceNote=workerOiPeriods?' · Bybit OI history '+workerOiPeriods+'/3 periods':' · Binance OI history fallback';
-  $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):' · All REST sources responded')+oiSourceNote;
-  $('conn').textContent=failed.length?'REST partially connected':'REST data connected';$('conn').className='status '+(failed.length?'yellow':'green');
-  lastData={sym};
- }catch(e){$('conn').textContent='Unexpected processing error';$('conn').className='status red';$('updated').textContent=e.message+' — other data sources may still be available on the next refresh.'}
- finally{$('refresh').disabled=false}
+  const flowRaw=flowParts.length?flowParts.reduce((sum,x)=>sum+x.v*x.w,0)/flowParts.reduce((sum,x)=>sum+x.w,0):NaN;
+  const flowScore=Number.isFinite(flowRaw)?Math.round(Math.max(0,Math.min(100,50+flowRaw*2.5))):NaN;
+  $('flowScore').textContent=Number.isFinite(flowScore)?flowScore+'/100':'--';if(Number.isFinite(flowScore))color($('flowScore'),flowScore>55?1:flowScore<45?-1:0);
+  $('flowNote').textContent=Number.isFinite(flowRaw)?'Bybit publicTrade CVD · mature windows only · '+flowParts.map(x=>x.label).join(', '):'No mature CVD windows available yet · partial history is excluded from directional score';
+  $('positionScore').textContent=Number.isFinite(positionScore)?positionScore+'/100':'--';if(Number.isFinite(positionScore))color($('positionScore'),positionScore>55?1:positionScore<45?-1:0);
+  $('positionNote').textContent=Number.isFinite(posRaw)?'24H price change + Bybit historical OI context':'Insufficient price/OI data';
+  $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · '+(tickerPayload.fundingSource||tickerPayload.source)+' · '+Number(tick.fundingRateInterval||0)+'h interval · '+new Date(tickerPayload.observedAt).toLocaleTimeString():'Unavailable — Bybit V5 fundingRate missing/stale; excluded from score';
+  $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';$('change').textContent=Number.isFinite(priceChange)?'24H '+priceChange.toFixed(2)+'%':'24H change unavailable';
+  const signals=[];if(Number.isFinite(flowRaw))signals.push({value:flowRaw/4,weight:.65,label:'Normalized Bybit Spot/Linear CVD'});if(Number.isFinite(posRaw))signals.push({value:posRaw,weight:.35,label:'Price + Bybit OI context'});
+  if(signals.length){
+   const weighted=signals.reduce((sum,x)=>sum+x.value*x.weight,0),total=signals.reduce((sum,x)=>sum+x.weight,0),score=Math.max(0,Math.min(100,Math.round(50+50*weighted/total)));
+   $('score').textContent=score+'/100';$('scorebar').style.width=score+'%';$('bias').textContent=score>=62?'Bullish flow bias':score<=38?'Bearish flow bias':'Mixed / Neutral';$('bias').className=score>=62?'green':score<=38?'red':'yellow';
+   $('reason').textContent=signals.map(x=>x.label).join(' · ')+' · '+signals.length+' valid signal group(s) used. Partial CVD windows and missing data are excluded.';
+  }else{$('score').textContent='--/100';$('scorebar').style.width='0%';$('bias').textContent='Insufficient mature data';$('bias').className='yellow';$('reason').textContent='No mature, valid directional inputs are available. Score is withheld rather than guessing.';}
+  const failed=results.filter(([,r])=>!r.ok).map(([k,r])=>k+': '+r.error),oiPeriods=[o1,o4,o1d].filter(Number.isFinite).length;
+  $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):' · All Bybit REST sources responded')+' · Bybit OI history '+oiPeriods+'/3 periods';
+  $('conn').textContent=failed.length||!tickerFresh?'Bybit REST partially connected':'Bybit V5 data connected';$('conn').className='status '+(failed.length||!tickerFresh?'yellow':'green');lastData={sym};
+ }catch(e){$('conn').textContent='Unexpected processing error';$('conn').className='status red';$('updated').textContent=e.message+' — Bybit sources will retry on next refresh.';}
+ finally{$('refresh').disabled=false;}
 }
-function connectLiq(){
- const sym=$('symbol').value.trim().toLowerCase();
- if(socket){socket.onclose=null;socket.close();socket=null}
- lastSymbol=sym;socket=new WebSocket('wss://fstream.binance.com/ws/'+sym+'@forceOrder');
- socket.onopen=()=>{$('conn').textContent='Liquidation stream live'};
- socket.onmessage=ev=>{try{const d=JSON.parse(ev.data),o=d.o;if(!o)return;liqs.unshift({time:new Date(o.T).toLocaleTimeString(),side:o.S,price:Number(o.ap||o.p),qty:Number(o.z||o.q),usd:Number(o.ap||o.p)*Number(o.z||o.q)});liqs=liqs.slice(0,50);renderLiq()}catch{}};
- socket.onerror=()=>{$('conn').textContent='Liquidation stream unavailable'};
- socket.onclose=()=>{if(lastSymbol===sym){$('conn').textContent='Liquidation stream disconnected';setTimeout(()=>{if(lastSymbol===sym)connectLiq()},5000)}};
-}
+
+function connectLiq(){lastSymbol=$('symbol').value.trim().toLowerCase();refreshBackendLiquidations();}
 function renderLiq(){
  $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
-$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();loadMultiCoin()};
+$('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();refreshBackendPositioning();loadMultiCoin()};
 $('techInterval').onchange=loadTechnical;
-$('multiScanBtn').onclick=loadMultiCoin;
+$('multiScanBtn').onclick=()=>loadMultiCoin(true);
 $('enableAlertsBtn').onclick=enableBrowserAlerts;
 $('clearAlertsBtn').onclick=clearIntelligenceAlerts;
 $('multiFilter').onchange=renderMultiCoin;
@@ -1130,12 +891,12 @@ $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
 loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
-setInterval(loadMultiCoin,5*60*1000);
+setInterval(()=>loadMultiCoin(false),5*60*1000);
 setInterval(loadPositioning,5*60*1000);
 setInterval(loadSweeps,60*1000);
 setInterval(loadTechnical,5*60*1000);
 setInterval(loadOrderBook,30*1000);
-setInterval(()=>{renderLiveFlow('spot');renderLiveFlow('futures')},1000);
+
 setInterval(loadServerAlerts,60*1000);
 setInterval(refreshBackendFlow,15000);
 setInterval(refreshBackendLiquidations,20000);
