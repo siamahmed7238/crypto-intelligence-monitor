@@ -812,14 +812,32 @@ function renderSweep(type,result){
 async function loadSweeps(){
  const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
  const backend=await settled(CRYPTO_WORKER_API+'/sweeps?symbol='+encodeURIComponent(sym));
- const backendAsset=backend.ok?backend.data?.assets?.[sym]:null;
- if(backendAsset?.spot?.available&&backendAsset?.futures?.available){
-  renderBackendSweep('spot',backendAsset.spot);renderBackendSweep('futures',backendAsset.futures);
-  $('sweepUpdated').textContent='Bybit V5 backend snapshot '+new Date(backend.data.collectedAt).toLocaleTimeString()+' · '+sym+' · Spot and Linear Futures 5m';return;
+ if(!backend.ok){
+  const reason='Worker request failed: '+(backend.error||'Unknown request error');
+  renderBackendSweep('spot',{available:false,error:reason});
+  renderBackendSweep('futures',{available:false,error:reason});
+  $('sweepUpdated').textContent='Bybit V5 sweep snapshot request failed';
+  return;
  }
- const reason=backend.error||backend.data?.error||'No Bybit server sweep snapshot for this symbol';
- renderBackendSweep('spot',{available:false,error:reason});renderBackendSweep('futures',{available:false,error:reason});
- $('sweepUpdated').textContent='Bybit V5 sweep unavailable · no Binance fallback is used';
+ const snapshot=backend.data,asset=snapshot?.assets?.[sym];
+ if(!asset||typeof asset!=='object'){
+  const reason=snapshot?.error||snapshot?.message||('No saved Bybit sweep snapshot for '+sym);
+  renderBackendSweep('spot',{available:false,error:reason});
+  renderBackendSweep('futures',{available:false,error:reason});
+  $('sweepUpdated').textContent='No Bybit V5 backend snapshot for '+sym+
+   (snapshot?.collectedAt?' · '+new Date(snapshot.collectedAt).toLocaleTimeString():'');
+  return;
+ }
+ const spot=asset.spot||{available:false,error:'Spot sweep result missing from backend snapshot'};
+ const futures=asset.futures||{available:false,error:'Linear Futures sweep result missing from backend snapshot'};
+ renderBackendSweep('spot',spot);
+ renderBackendSweep('futures',futures);
+ const snapshotTime=Date.parse(snapshot.collectedAt||'');
+ const snapshotAge=Number.isFinite(snapshotTime)?Math.max(0,Math.floor((Date.now()-snapshotTime)/1000))+'s old':'age unavailable';
+ $('sweepUpdated').textContent='Bybit V5 backend snapshot '+
+  (Number.isFinite(snapshotTime)?new Date(snapshotTime).toLocaleTimeString():'time unavailable')+
+  ' · '+sym+' · '+snapshotAge+' · Spot '+(spot.available?'available':'unavailable')+
+  ' · Linear Futures '+(futures.available?'available':'unavailable');
 }
 
 async function loadOrderBook(){
