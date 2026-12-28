@@ -218,8 +218,8 @@ async function refreshBackendFlow(){
  if(!r.ok||!r.data?.ok){for(const id of cvdIds){if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';}return;}
  const markets=r.data.markets||{},s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
  const describeWindow=x=>{
-  const span=Number(x?.historySpanPct)||0,active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0;
-  return (x?.windowMature===true?'window age reached':'PARTIAL HISTORY')+' · elapsed since collector start '+span.toFixed(1)+'% · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades; elapsed span is not proof of gap-free coverage';
+  const span=Number(x?.historySpanPct)||0,active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0,metricAge=Number(x?.cacheAgeSec)||0;
+  return (x?.windowMature===true?'window age reached':'PARTIAL HISTORY')+' · elapsed since collector start '+span.toFixed(1)+'% · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · metric updated '+metricAge+'s ago; elapsed span is not proof of gap-free coverage';
  };
  const apply=(id,x)=>{if(!x||!Number.isFinite(Number(x.netUsd))){$(id).textContent='--';$(id+'n').textContent='CVD window unavailable';return;}setMetric(id,Number(x.netUsd),'Bybit server CVD · '+describeWindow(x));};
  apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
@@ -245,7 +245,7 @@ async function refreshBackendLiquidations(){
   price:Number(x.price),qty:Number(x.size),usd:Number(x.notional_usd)
  })).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.usd));
  renderLiq();
- if($('liqStatus'))$('liqStatus').textContent='Bybit server feed · 24h: Long liquidated '+fmt(Number(summary.longLiquidatedUsd)||0)+' ('+(summary.longLiquidatedEvents||0)+') · Short liquidated '+fmt(Number(summary.shortLiquidatedUsd)||0)+' ('+(summary.shortLiquidatedEvents||0)+') · '+liqs.length+' recent events shown';
+ if($('liqStatus'))$('liqStatus').textContent='Bybit server feed · 24h: Long liquidated '+fmt(Number(summary.longLiquidatedUsd)||0)+' ('+(summary.longLiquidatedEvents||0)+') · Short liquidated '+fmt(Number(summary.shortLiquidatedUsd)||0)+' ('+(summary.shortLiquidatedEvents||0)+') · '+liqs.length+' recent events shown · summary updated '+Number(d.summaryCacheAgeSec||0)+'s ago';
 }
 async function refreshBackendPositioning(){
  const sym=$('symbol').value.trim().toUpperCase();
