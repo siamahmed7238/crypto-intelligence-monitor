@@ -237,7 +237,12 @@ async function refreshBackendLiquidations(){
  const sym=$('symbol').value.trim().toUpperCase();
  if(!/^(BTC|ETH)USDT$/.test(sym))return;
  const r=await settled(CRYPTO_WORKER_API+'/liquidations?symbol='+encodeURIComponent(sym)+'&limit=50');
- if(!r.ok||!r.data?.ok){if($('liqStatus'))$('liqStatus').textContent='Server liquidation feed unavailable · '+(r.error||'waiting for collector');return;}
+ if(!r.ok||!r.data?.ok){
+  const reason=r.error||r.data?.error||'waiting for collector';
+  if($('liqStatus'))$('liqStatus').textContent='Current server liquidation refresh failed · '+reason+
+   (liqs.length?' · last successful event list remains visible; its freshness is unverified':' · no verified event list available');
+  return;
+ }
  const d=r.data,summary=d.summary||{};
  liqs=(d.events||[]).map(x=>({
   time:new Date(Number(x.ts)).toLocaleTimeString(),
@@ -278,7 +283,18 @@ function renderStreamTelemetry(stream,stateId,noteId){
 }
 async function refreshCollectorStatus(){
  const r=await settled(CRYPTO_WORKER_API+'/collector/status');
- if(!r.ok||!r.data||typeof r.data.connections!=='object'){if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+(r.error||r.data?.error||'missing connections telemetry');return;}
+ if(!r.ok||!r.data||typeof r.data.connections!=='object'){
+  const reason=r.error||r.data?.error||'missing connections telemetry';
+  for(const [stateId,noteId] of [['collectorSpotState','collectorSpotNote'],['collectorLinearState','collectorLinearNote']]){
+   if($(stateId)){$(stateId).textContent='UNVERIFIED';$(stateId).className='value yellow';}
+   if($(noteId))$(noteId).textContent='Latest status request failed · '+reason+' · previous telemetry is not verified as current';
+  }
+  if($('collectorReconnectsNote'))$('collectorReconnectsNote').textContent='Last known persisted counts · current status request failed';
+  if($('collectorGapsNote'))$('collectorGapsNote').textContent='Last known observed gaps · current status request failed';
+  if($('collectorTelemetryNote'))$('collectorTelemetryNote').textContent='Current stream health cannot be verified: '+reason;
+  if($('collectorStatus'))$('collectorStatus').textContent='Collector status unavailable · '+reason;
+  return;
+ }
  const d=r.data,con=d.connections||{},spot=con.spot||{},linear=con.linear||{};
  renderStreamTelemetry(spot,'collectorSpotState','collectorSpotNote');renderStreamTelemetry(linear,'collectorLinearState','collectorLinearNote');
  const reconnects=Number(spot.reconnectCount||0)+Number(linear.reconnectCount||0),gaps=Number(spot.gapCount||0)+Number(linear.gapCount||0);
@@ -854,11 +870,17 @@ async function loadOrderBook(){
   if(!d||d.ok!==true||!Array.isArray(d.bids)||!Array.isArray(d.asks)||!d.bids.length||!d.asks.length)return {ok:false,source:d?.source||'Bybit V5 '+market,error:d?.error||'Invalid order-book payload'};
   const stamp=Number(d.exchangeTimestamp),age=Date.now()-stamp;
   if(!Number.isFinite(stamp)||age< -30000||age>60000)return {ok:false,source:d.source||'Bybit V5 '+market,error:'Exchange order-book timestamp stale or invalid'};
-  return {ok:true,data:{bids:d.bids,asks:d.asks},source:d.source||'Bybit V5 '+market,levels:'bids '+Number(d.levels?.bids||d.bids.length)+' / asks '+Number(d.levels?.asks||d.asks.length)};
+  return {ok:true,data:{bids:d.bids,asks:d.asks},exchangeTimestamp:stamp,source:d.source||'Bybit V5 '+market,levels:'bids '+Number(d.levels?.bids||d.bids.length)+' / asks '+Number(d.levels?.asks||d.asks.length)};
  };
  const spot=normalize(spotRaw,'Spot'),linear=normalize(linearRaw,'Linear');
  updateBookCard('spot',spot);updateBookCard('futures',linear);
- $('bookUpdated').textContent='Bybit V5 snapshots '+new Date().toLocaleTimeString()+' · '+sym+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
+  const available=[spot,linear].filter(x=>x.ok),states='Spot '+(spot.ok?'available':'unavailable')+' · Linear Futures '+(linear.ok?'available':'unavailable');
+  if(available.length){
+   const latestExchangeTime=Math.max(...available.map(x=>x.exchangeTimestamp));
+   $('bookUpdated').textContent='Bybit V5 exchange snapshot '+new Date(latestExchangeTime).toLocaleTimeString()+' · '+sym+' · '+states+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
+  }else{
+   $('bookUpdated').textContent='Bybit V5 order book unavailable · '+sym+' · '+states+' · no valid exchange snapshot received';
+  }
 }
 function oiChange(rows){
  if(!Array.isArray(rows)||rows.length<2)return NaN;
