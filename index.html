@@ -958,7 +958,7 @@ function setTechnicalChartData(closed,ema20s,ema50s,ema200s,symbol,interval){
  technicalChartData={symbol,interval,candles:closed.map(k=>({time:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4]),volume:Number(k[5])})),ema20:ema20s,ema50:ema50s,ema200:ema200s};
  technicalChartView.count=Math.min(90,technicalChartData.candles.length);technicalChartView.start=Math.max(0,technicalChartData.candles.length-technicalChartView.count);
  technicalChartView.crosshairIndex=null;technicalChartView.crosshairY=null;
- $('technicalChartStatus').textContent=symbol+' · '+interval+' · '+technicalChartData.candles.length+' closed candles · Drag to pan · + / − to zoom';
+ $('technicalChartStatus').textContent=symbol+' · '+interval+' · '+technicalChartData.candles.length+' closed candles · Tap or hover a candle for OHLC details · drag to pan · + / − to zoom';
  drawTechnicalChart();
 }
 function initTechnicalChart(){
