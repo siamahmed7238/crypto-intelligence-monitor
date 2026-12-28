@@ -1,4 +1,4 @@
-name: Temporary Worker verification # retry-safe
+name: Temporary Worker verification # validate-updated-DO
 on:
   push:
     paths:
