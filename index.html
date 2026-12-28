@@ -237,11 +237,23 @@ async function refreshBackendFlow(){
  const r=await settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym));
  if(!r.ok||!r.data?.ok){for(const id of cvdIds){if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';}return;}
  const markets=r.data.markets||{},s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
+ const readCoverageNumber=value=>(value===null||value===undefined||value===''?NaN:Number(value));
+ const getCoverageStats=x=>{
+  const coveredRaw=readCoverageNumber(x?.coverageMinutes),expectedRaw=readCoverageNumber(x?.expectedMinutes);
+  const windowExpected=Number.isFinite(expectedRaw)&&expectedRaw>0?Math.floor(expectedRaw):null;
+  const covered=Number.isFinite(coveredRaw)?Math.max(0,Math.floor(coveredRaw)):null;
+  const windowCovered=covered===null||windowExpected===null?null:Math.min(covered,windowExpected);
+  const windowPct=windowCovered===null?null:Math.max(0,Math.min(100,windowCovered/windowExpected*100));
+  const trackedExpectedRaw=readCoverageNumber(x?.coverageExpectedMinutes);
+  const trackedExpected=Number.isFinite(trackedExpectedRaw)&&trackedExpectedRaw>0?Math.floor(trackedExpectedRaw):null;
+  const trackedPctRaw=readCoverageNumber(x?.coveragePct);
+  const trackedPct=Number.isFinite(trackedPctRaw)?Math.max(0,Math.min(100,trackedPctRaw)):null;
+  return {windowExpected,windowCovered,windowPct,unverified:windowExpected===null||windowCovered===null?null:Math.max(0,windowExpected-windowCovered),trackedExpected,trackedPct};
+ };
  const renderCoverageCard=(prefix,label,x)=>{
-  const pctRaw=Number(x?.coveragePct),pct=Number.isFinite(pctRaw)?Math.max(0,Math.min(100,pctRaw)):null;
-  const covered=Number(x?.coverageMinutes)||0,expected=Number(x?.coverageExpectedMinutes)||0;
-  const missing=Number.isFinite(Number(x?.missingCoverageMinutes))?Number(x.missingCoverageMinutes):Math.max(0,expected-covered);
-  const span=Number(x?.coverageSpanPct)||0,history=Number(x?.historySpanPct)||0;
+  const stats=x?getCoverageStats(x):null;
+  const pct=stats?.windowPct??null;
+  const history=Number(x?.historySpanPct)||0;
   const start=x?.coverageTrackingStartedAt?new Date(x.coverageTrackingStartedAt):null;
   const validStart=start&&Number.isFinite(start.getTime());
   const mature=x?.windowMature===true;
@@ -250,14 +262,23 @@ async function refreshBackendFlow(){
   $(prefix+'State').className='coverage-state'+(mature?' good':'');
   $(prefix+'Bar').style.width=(pct===null?0:pct)+'%';
   $(prefix+'Bar').className='coverage-fill'+(mature?' good':'');
-  $(prefix+'Detail').textContent=pct===null?'Coverage telemetry not reported by server':
-   covered+'/'+expected+' observed minutes · '+missing+' missing · coverage window age '+span.toFixed(1)+'% · history age '+history.toFixed(1)+'% · tracking since '+(validStart?start.toLocaleString():'not reported');
+  const fullWindowText=stats?.windowExpected&&stats.windowCovered!==null?
+   stats.windowCovered+'/'+stats.windowExpected+' observed trade-minutes in full '+label+' window · '+stats.unverified+' minutes not yet verified':
+   'Full-window coverage denominator not reported';
+  const trackingText=stats?.trackedExpected?
+   'tracking segment '+(stats.windowCovered??'--')+'/'+stats.trackedExpected+' minutes ('+(stats.trackedPct===null?'--':stats.trackedPct.toFixed(1)+'%')+')':
+   'tracking-segment denominator not reported';
+  $(prefix+'Detail').textContent=fullWindowText+' · '+trackingText+' · history span '+history.toFixed(1)+'% · tracking since '+(validStart?start.toLocaleString():'not reported');
  };
  const describeWindow=x=>{
-  const span=Number(x?.historySpanPct)||0,active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0,metricAge=Number(x?.cacheAgeSec)||0;
-  const coverage=Number(x?.coveragePct),covered=Number(x?.coverageMinutes)||0,coverageExpected=Number(x?.coverageExpectedMinutes)||0;
-  const coverageText=Number.isFinite(coverage)?coverage.toFixed(1)+'% ('+covered+'/'+coverageExpected+' minutes)':'not yet reported';
-  return (x?.windowMature===true?'OBSERVED COVERAGE THRESHOLD MET':'COVERAGE INCOMPLETE')+' · trade-minute coverage '+coverageText+' · elapsed history '+span.toFixed(1)+'% · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · updated '+metricAge+'s ago; minute observations do not prove gap-free seconds';
+  const stats=getCoverageStats(x),active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0,metricAge=Number(x?.cacheAgeSec)||0;
+  const fullWindowText=stats.windowExpected&&stats.windowCovered!==null?
+   stats.windowCovered+'/'+stats.windowExpected+' observed trade-minutes in full window ('+stats.windowPct.toFixed(1)+'%) · '+stats.unverified+' minutes not yet verified':
+   'full-window coverage denominator not reported';
+  const trackingText=stats.trackedExpected?
+   'tracking segment '+(stats.windowCovered??'--')+'/'+stats.trackedExpected+' minutes ('+(stats.trackedPct===null?'--':stats.trackedPct.toFixed(1)+'%')+')':
+   'tracking-segment denominator not reported';
+  return (x?.windowMature===true?'OBSERVED COVERAGE THRESHOLD MET':'COVERAGE INCOMPLETE')+' · '+fullWindowText+' · '+trackingText+' · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · updated '+metricAge+'s ago; observed minutes do not prove gap-free delivery within every second';
  };
  const apply=(id,x)=>{if(!x||!Number.isFinite(Number(x.netUsd))){$(id).textContent='--';$(id+'n').textContent='CVD window unavailable';return;}setMetric(id,Number(x.netUsd),'Bybit server CVD · '+describeWindow(x));};
  apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
@@ -271,9 +292,17 @@ async function refreshBackendFlow(){
  const trackedAt=availableCoverage.map(x=>Date.parse(x.coverageTrackingStartedAt||'')).filter(Number.isFinite);
  $('cvdCoverageOverall').textContent=matureCount===6?'ALL WINDOWS READY':availableCoverage.length===6?'TRACKING ACTIVE':'PARTIAL DATA';
  $('cvdCoverageOverall').className='coverage-state'+(matureCount===6?' good':'');
- $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule'+(trackedAt.length?' · coverage tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
- $('spot1dLabel').textContent='1D rolling (24H) · '+(s['24h']?.windowMature===true?'Coverage threshold met':'Coverage '+(Number.isFinite(Number(s['24h']?.coveragePct))?Number(s['24h']?.coveragePct).toFixed(1)+'%':'not reported'));
- $('fut1dLabel').textContent='1D rolling (24H) · '+(f['24h']?.windowMature===true?'Coverage threshold met':'Coverage '+(Number.isFinite(Number(f['24h']?.coveragePct))?Number(f['24h']?.coveragePct).toFixed(1)+'%':'not reported'));
+ $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule · card percentages show observed minutes against the complete window; older untracked minutes remain unverified'+(trackedAt.length?' · tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
+ const make24hCoverageLabel=x=>{
+  if(!x)return '1D rolling (24H) · coverage unavailable';
+  const stats=getCoverageStats(x),status=x.windowMature===true?'THRESHOLD MET':'INCOMPLETE';
+  const details=stats.windowExpected&&stats.windowCovered!==null?
+   stats.windowCovered+'/'+stats.windowExpected+' observed min ('+stats.windowPct.toFixed(1)+'%)':
+   'full-window coverage unavailable';
+  return '1D rolling (24H) · '+status+' · '+details;
+ };
+ $('spot1dLabel').textContent=make24hCoverageLabel(s['24h']);
+ $('fut1dLabel').textContent=make24hCoverageLabel(f['24h']);
  const s5=s['5m'],f5=f['5m'];
  for(const [x,id,noteId] of [[s5,'liveSpotFlow','liveSpotFlowNote'],[f5,'liveFuturesFlow','liveFuturesFlowNote']]){
   if(x&&Number.isFinite(Number(x.netUsd))){
