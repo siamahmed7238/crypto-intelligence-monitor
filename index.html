@@ -36,6 +36,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 
 
 #alertRows{display:grid;gap:7px}.alert-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#121d2a}.alert-title{font-size:13px;font-weight:750}.alert-detail{font-size:11px;color:var(--muted);margin-top:3px}.alert-time{font-size:10px;color:var(--muted);white-space:nowrap}.alert-kind{font-size:10px;padding:3px 6px;border-radius:5px;background:#27364a;margin-right:5px}
+.coverage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;margin-top:12px}.coverage-card{border:1px solid var(--line);border-radius:10px;padding:11px;background:#121d2a;min-width:0}.coverage-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;font-weight:750}.coverage-state{font-size:10px;font-weight:750;padding:3px 6px;border-radius:5px;background:#493b20;color:#ffd27a;white-space:nowrap}.coverage-state.good{background:#173d31;color:#8ce0b8}.coverage-track{height:8px;background:#263548;border-radius:8px;overflow:hidden;margin:10px 0 7px}.coverage-fill{height:100%;width:0;background:#d8a94c;border-radius:8px;transition:width .25s}.coverage-fill.good{background:#39b981}.coverage-detail{font-size:11px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.coverage-big{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.coverage-foot{font-size:10px;color:var(--muted);margin-top:6px}
 </style>
 </head>
 <body>
@@ -114,6 +115,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label" id="fut1dLabel">1D rolling (24H) · Partial History</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Waiting for persistent Bybit server CVD</div></div>
 </div><div class="note">Rolling Bybit public-trade CVD; minute-bucket precision. The 1D card represents a rolling 24-hour window, not the current calendar day.</div></section>
+<section class="panel" id="cvdCoveragePanel">
+ <div class="row top"><div><h2>CVD Coverage Tracking</h2><div class="small" id="cvdCoverageSummary">Waiting for server coverage telemetry…</div></div><div class="coverage-state" id="cvdCoverageOverall">UNVERIFIED</div></div>
+ <div class="coverage-grid">
+  <div class="coverage-card"><div class="coverage-head"><span>Spot · 1H</span><span class="coverage-state" id="covSpot1State">WAITING</span></div><div class="coverage-big" id="covSpot1Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covSpot1Bar"></div></div><div class="coverage-detail" id="covSpot1Detail">Waiting for coverage data…</div></div>
+  <div class="coverage-card"><div class="coverage-head"><span>Spot · 4H</span><span class="coverage-state" id="covSpot4State">WAITING</span></div><div class="coverage-big" id="covSpot4Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covSpot4Bar"></div></div><div class="coverage-detail" id="covSpot4Detail">Waiting for coverage data…</div></div>
+  <div class="coverage-card"><div class="coverage-head"><span>Spot · 24H</span><span class="coverage-state" id="covSpot24State">WAITING</span></div><div class="coverage-big" id="covSpot24Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covSpot24Bar"></div></div><div class="coverage-detail" id="covSpot24Detail">Waiting for coverage data…</div></div>
+  <div class="coverage-card"><div class="coverage-head"><span>Futures · 1H</span><span class="coverage-state" id="covFut1State">WAITING</span></div><div class="coverage-big" id="covFut1Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covFut1Bar"></div></div><div class="coverage-detail" id="covFut1Detail">Waiting for coverage data…</div></div>
+  <div class="coverage-card"><div class="coverage-head"><span>Futures · 4H</span><span class="coverage-state" id="covFut4State">WAITING</span></div><div class="coverage-big" id="covFut4Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covFut4Bar"></div></div><div class="coverage-detail" id="covFut4Detail">Waiting for coverage data…</div></div>
+  <div class="coverage-card"><div class="coverage-head"><span>Futures · 24H</span><span class="coverage-state" id="covFut24State">WAITING</span></div><div class="coverage-big" id="covFut24Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covFut24Bar"></div></div><div class="coverage-detail" id="covFut24Detail">Waiting for coverage data…</div></div>
+ </div>
+ <div class="note" style="margin-top:10px">Coverage is measured separately for BTCUSDT or ETHUSDT and each Spot/Futures feed. A minute counts when at least one valid trade message or bounded REST replay is recorded. “Threshold met” requires a complete rolling window plus at least 99.5% observed minute coverage. It does not guarantee gap-free delivery within every second. Tracking start time is shown in each card.</div>
+</section>
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
  <div class="metric"><div class="label">4H change</div><div class="value" id="oi4">--</div><div class="small" id="oi4n">Loading</div></div>
@@ -212,11 +225,34 @@ async function refreshBackendFlow(){
   for(const id of cvdIds){$(id).textContent='--';$(id).className='value';$(id+'n').textContent='Bybit persistent CVD currently covers BTCUSDT and ETHUSDT only';}
   $('liveSpotFlow').textContent='--';$('liveFuturesFlow').textContent='--';
   $('liveSpotFlowNote').textContent='Server-side Bybit CVD supports BTC/ETH only';$('liveFuturesFlowNote').textContent='Server-side Bybit CVD supports BTC/ETH only';
-  $('spot1dLabel').textContent='1D rolling (24H) · Unavailable';$('fut1dLabel').textContent='1D rolling (24H) · Unavailable';return;
+  $('spot1dLabel').textContent='1D rolling (24H) · Unavailable';$('fut1dLabel').textContent='1D rolling (24H) · Unavailable';
+  $('cvdCoverageOverall').textContent='UNAVAILABLE';$('cvdCoverageOverall').className='coverage-state';
+  $('cvdCoverageSummary').textContent='Persistent CVD coverage currently supports BTCUSDT and ETHUSDT only.';
+  for(const prefix of ['covSpot1','covSpot4','covSpot24','covFut1','covFut4','covFut24']){
+   $(prefix+'Pct').textContent='--';$(prefix+'State').textContent='UNAVAILABLE';$(prefix+'State').className='coverage-state';
+   $(prefix+'Bar').style.width='0%';$(prefix+'Detail').textContent='Coverage not available for '+sym+'.';
+  }
+  return;
  }
  const r=await settled(CRYPTO_WORKER_API+'/flow?symbol='+encodeURIComponent(sym));
  if(!r.ok||!r.data?.ok){for(const id of cvdIds){if($(id).textContent==='--')$(id+'n').textContent='Bybit server CVD unavailable · retrying';}return;}
  const markets=r.data.markets||{},s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
+ const renderCoverageCard=(prefix,label,x)=>{
+  const pctRaw=Number(x?.coveragePct),pct=Number.isFinite(pctRaw)?Math.max(0,Math.min(100,pctRaw)):null;
+  const covered=Number(x?.coverageMinutes)||0,expected=Number(x?.coverageExpectedMinutes)||0;
+  const missing=Number.isFinite(Number(x?.missingCoverageMinutes))?Number(x.missingCoverageMinutes):Math.max(0,expected-covered);
+  const span=Number(x?.coverageSpanPct)||0,history=Number(x?.historySpanPct)||0;
+  const start=x?.coverageTrackingStartedAt?new Date(x.coverageTrackingStartedAt):null;
+  const validStart=start&&Number.isFinite(start.getTime());
+  const mature=x?.windowMature===true;
+  $(prefix+'Pct').textContent=pct===null?'--':pct.toFixed(1)+'%';
+  $(prefix+'State').textContent=mature?'THRESHOLD MET':pct===null?'UNAVAILABLE':'BUILDING';
+  $(prefix+'State').className='coverage-state'+(mature?' good':'');
+  $(prefix+'Bar').style.width=(pct===null?0:pct)+'%';
+  $(prefix+'Bar').className='coverage-fill'+(mature?' good':'');
+  $(prefix+'Detail').textContent=pct===null?'Coverage telemetry not reported by server':
+   covered+'/'+expected+' observed minutes · '+missing+' missing · coverage window age '+span.toFixed(1)+'% · history age '+history.toFixed(1)+'% · tracking since '+(validStart?start.toLocaleString():'not reported');
+ };
  const describeWindow=x=>{
   const span=Number(x?.historySpanPct)||0,active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0,metricAge=Number(x?.cacheAgeSec)||0;
   const coverage=Number(x?.coveragePct),covered=Number(x?.coverageMinutes)||0,coverageExpected=Number(x?.coverageExpectedMinutes)||0;
@@ -225,6 +261,17 @@ async function refreshBackendFlow(){
  };
  const apply=(id,x)=>{if(!x||!Number.isFinite(Number(x.netUsd))){$(id).textContent='--';$(id+'n').textContent='CVD window unavailable';return;}setMetric(id,Number(x.netUsd),'Bybit server CVD · '+describeWindow(x));};
  apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
+ const coverageRows=[
+  ['covSpot1','Spot 1H',s['1h']],['covSpot4','Spot 4H',s['4h']],['covSpot24','Spot 24H',s['24h']],
+  ['covFut1','Futures 1H',f['1h']],['covFut4','Futures 4H',f['4h']],['covFut24','Futures 24H',f['24h']]
+ ];
+ coverageRows.forEach(([prefix,label,x])=>renderCoverageCard(prefix,label,x));
+ const availableCoverage=coverageRows.map(x=>x[2]).filter(Boolean);
+ const matureCount=availableCoverage.filter(x=>x.windowMature===true).length;
+ const trackedAt=availableCoverage.map(x=>Date.parse(x.coverageTrackingStartedAt||'')).filter(Number.isFinite);
+ $('cvdCoverageOverall').textContent=matureCount===6?'ALL WINDOWS READY':availableCoverage.length===6?'TRACKING ACTIVE':'PARTIAL DATA';
+ $('cvdCoverageOverall').className='coverage-state'+(matureCount===6?' good':'');
+ $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule'+(trackedAt.length?' · coverage tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
  $('spot1dLabel').textContent='1D rolling (24H) · '+(s['24h']?.windowMature===true?'Coverage threshold met':'Coverage '+(Number.isFinite(Number(s['24h']?.coveragePct))?Number(s['24h']?.coveragePct).toFixed(1)+'%':'not reported'));
  $('fut1dLabel').textContent='1D rolling (24H) · '+(f['24h']?.windowMature===true?'Coverage threshold met':'Coverage '+(Number.isFinite(Number(f['24h']?.coveragePct))?Number(f['24h']?.coveragePct).toFixed(1)+'%':'not reported'));
  const s5=s['5m'],f5=f['5m'];
