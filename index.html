@@ -37,6 +37,27 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 
 #alertRows{display:grid;gap:7px}.alert-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#121d2a}.alert-title{font-size:13px;font-weight:750}.alert-detail{font-size:11px;color:var(--muted);margin-top:3px}.alert-time{font-size:10px;color:var(--muted);white-space:nowrap}.alert-kind{font-size:10px;padding:3px 6px;border-radius:5px;background:#27364a;margin-right:5px}
 .coverage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;margin-top:12px}.coverage-card{border:1px solid var(--line);border-radius:10px;padding:11px;background:#121d2a;min-width:0}.coverage-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;font-weight:750}.coverage-state{font-size:10px;font-weight:750;padding:3px 6px;border-radius:5px;background:#493b20;color:#ffd27a;white-space:nowrap}.coverage-state.good{background:#173d31;color:#8ce0b8}.coverage-track{height:8px;background:#263548;border-radius:8px;overflow:hidden;margin:10px 0 7px}.coverage-fill{height:100%;width:0;background:#d8a94c;border-radius:8px;transition:width .25s}.coverage-fill.good{background:#39b981}.coverage-detail{font-size:11px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}.coverage-big{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.coverage-foot{font-size:10px;color:var(--muted);margin-top:6px}
+
+/* Premium mobile scanner and market command center */
+.scanner-filter-row{margin:12px 0;align-items:center}.scanner-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.desktop-scanner-table{overflow-x:auto;margin-top:12px}.mobile-coin-grid{display:none}
+.mobile-coin-card{display:block;width:100%;text-align:left;color:#eef4fb;font:inherit;font-weight:400;background:linear-gradient(145deg,#17283a,#111d2b);border:1px solid #31445b;border-radius:15px;padding:13px;box-shadow:0 8px 22px rgba(0,0,0,.16);cursor:pointer;transition:border-color .18s,transform .18s}
+.mobile-coin-card:active{transform:scale(.99)}.mobile-coin-card.selected{border-color:#45cda0;box-shadow:0 0 0 1px rgba(69,205,160,.18),0 8px 22px rgba(0,0,0,.18)}
+.mobile-card-head,.mobile-card-price,.mobile-card-score-line{display:flex;align-items:center;justify-content:space-between;gap:10px}.mobile-card-symbol{font-size:15px;font-weight:850;letter-spacing:.2px}.mobile-card-quality{font-size:10px;color:#93a6bc;margin-top:3px}
+.mobile-card-score{min-width:49px;text-align:center;border:1px solid #3a4e64;background:#1c3044;border-radius:10px;padding:6px 8px}.mobile-card-score strong{display:block;font-size:17px;line-height:1.1}.mobile-card-score span{font-size:9px;color:#9aabc0;text-transform:uppercase;letter-spacing:.6px}
+.mobile-card-price{margin:12px 0 10px;align-items:flex-end}.mobile-card-price strong{font-size:22px;font-weight:800;letter-spacing:-.4px}.mobile-card-change{font-size:13px;font-weight:750}
+.mobile-card-score-track{height:5px;background:#2a3b4e;border-radius:9px;overflow:hidden;flex:1}.mobile-card-score-track span{display:block;height:100%;border-radius:9px}
+.mobile-card-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.mobile-card-metric{min-width:0;background:rgba(7,15,25,.28);border:1px solid rgba(70,91,116,.32);border-radius:9px;padding:8px}.mobile-card-metric span{display:block;font-size:9px;color:#91a4ba;text-transform:uppercase;letter-spacing:.5px}.mobile-card-metric b{display:block;font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mobile-card-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.mobile-card-tags .coin-tag{font-size:9px}.mobile-card-empty{border:1px dashed #3b4d62;border-radius:12px;padding:18px;color:#9aabc0;text-align:center;font-size:12px}
+.overview-panel{overflow:hidden;position:relative;background:radial-gradient(ellipse at 92% 0%,rgba(38,130,116,.14),transparent 42%),linear-gradient(145deg,#1b2a3c,#172332)}.overview-eyebrow{font-size:10px;letter-spacing:1.4px;font-weight:800;color:#8ca4bb;text-transform:uppercase;margin-bottom:13px}
+.overview-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}.overview-score-side{display:flex;align-items:center;gap:15px;min-width:0}
+.score-gauge{width:142px;height:142px;flex:0 0 142px;border-radius:50%;position:relative;display:grid;place-items:center;background:conic-gradient(from -90deg,var(--gauge-color,#e3b95d) 0deg var(--score-angle,0deg),#2a3b50 var(--score-angle,0deg) 360deg);box-shadow:0 0 26px rgba(0,0,0,.18)}
+.score-gauge:before{content:"";position:absolute;inset:9px;background:#192738;border:1px solid rgba(119,145,172,.16);border-radius:50%}.score-gauge-inner{position:relative;z-index:1;text-align:center}.score-gauge-inner .score{font-size:31px;line-height:1.05;letter-spacing:-1px}.score-gauge-caption{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#91a4ba;margin-top:6px}
+#bias{display:inline-flex;align-items:center;min-height:28px;padding:5px 9px;border-radius:999px;border:1px solid rgba(125,148,173,.28);background:rgba(7,15,25,.24);font-size:11px;font-weight:800}.overview-input-note{font-size:11px;line-height:1.45;color:#a7b7c9;margin-top:8px;max-width:190px}
+.overview-price-side{min-width:0;text-align:right}.overview-symbol{font-size:11px;font-weight:800;color:#9aabc0;letter-spacing:1px}.overview-price{font-size:clamp(25px,6vw,36px);font-weight:850;letter-spacing:-1px;margin:6px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.overview-price-change{font-size:13px;font-weight:750}
+.overview-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:17px}.overview-meta-card{background:rgba(7,15,25,.28);border:1px solid rgba(75,99,125,.33);border-radius:10px;padding:10px;min-width:0}.overview-meta-card span{display:block;color:#91a4ba;font-size:9px;letter-spacing:.7px;text-transform:uppercase}.overview-meta-card strong{display:block;font-size:12px;margin-top:5px;overflow-wrap:anywhere}.overview-legacy-bar{display:none}.overview-reason{margin-top:12px;padding:11px 12px;border-radius:10px;background:rgba(7,15,25,.24);border:1px solid rgba(75,99,125,.25);font-size:12px;line-height:1.55;color:#c4d1de}
+@media(max-width:760px){.desktop-scanner-table{display:none}.mobile-coin-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:11px}.scanner-filter-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 9px}.scanner-filter-row select{width:100%;max-width:none!important;min-width:0}.scanner-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.scanner-summary-grid .metric{padding:9px 8px;min-height:80px}.scanner-summary-grid .label{font-size:10px;line-height:1.25}.scanner-summary-grid .value{font-size:19px}.overview-hero{grid-template-columns:1fr;gap:14px}.overview-score-side{justify-content:space-between}.score-gauge{width:122px;height:122px;flex-basis:122px}.score-gauge-inner .score{font-size:28px}.overview-price-side{text-align:left;padding-top:12px;border-top:1px solid rgba(116,142,169,.2)}.overview-meta-grid{margin-top:13px}}
+@media(min-width:761px){.mobile-coin-grid{display:none!important}.overview-hero{grid-template-columns:minmax(300px,.9fr) minmax(220px,1fr)}}
+@media(max-width:360px){.mobile-card-metrics{gap:5px}.mobile-card-metric{padding:7px 6px}.mobile-card-metric b{font-size:11px}.score-gauge{width:108px;height:108px;flex-basis:108px}.score-gauge-inner .score{font-size:25px}}
 </style>
 </head>
 <body>
@@ -51,7 +72,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div><h2>Multi-Coin Intelligence Scanner · Top 30 Crypto USDT Perpetuals</h2><div class="small" id="multiCoinStatus">Waiting for market scan…</div></div>
   <button id="multiScanBtn" type="button">Scan Now</button>
  </div>
- <div class="row" style="margin:10px 0">
+ <div class="row scanner-filter-row" style="margin:10px 0">
   <label class="label" for="multiFilter">Filter</label>
   <select id="multiFilter">
    <option value="all">All coins</option><option value="early">Early momentum</option><option value="volume">Volume surge</option><option value="oi">OI surge</option><option value="bull">Bullish momentum</option><option value="bear">Bearish momentum</option><option value="funding">Extreme funding</option>
@@ -61,17 +82,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
    <option value="score">Intelligence score</option><option value="volume">Volume surge</option><option value="change24">24H change</option><option value="oi1h">OI 1H</option>
   </select>
  </div>
- <div class="grid">
+ <div class="grid scanner-summary-grid">
   <div class="metric"><div class="label">Markets scanned</div><div class="value" id="multiScanned">--</div><div class="small">Top liquid USDT perpetual contracts</div></div>
   <div class="metric"><div class="label">Early momentum candidates</div><div class="value" id="multiEarly">--</div><div class="small">1H/4H move + volume context</div></div>
   <div class="metric"><div class="label">High volume activity</div><div class="value" id="multiVolume">--</div><div class="small">Last closed 1H vs prior 24H average</div></div>
  </div>
- <div class="table-wrap" style="overflow-x:auto;margin-top:12px">
+ <div class="table-wrap desktop-scanner-table" style="overflow-x:auto;margin-top:12px">
   <table class="multi-table" style="min-width:1040px">
    <thead><tr><th>Coin</th><th>Score</th><th>Price</th><th>24H</th><th>24H Quote Vol</th><th>1H</th><th>4H</th><th>Vol Spike</th><th>OI 1H</th><th>OI 4H</th><th>Funding · Bybit</th><th>Account L/S</th><th>Activity</th></tr></thead>
    <tbody id="multiCoinRows"><tr><td colspan="13" class="small">Waiting for first scan…</td></tr></tbody>
   </table>
  </div>
+ <div id="multiCoinCards" class="mobile-coin-grid" aria-live="polite"><div class="mobile-card-empty">Waiting for the first Bybit scan…</div></div>
  <div class="note" style="margin-top:10px">Universe: Bybit V5 crypto-only USDT linear perpetuals ranked by 24H turnover. TradFi stock, commodity, forex and ETF contracts are excluded using instrument metadata; stablecoin-base contracts are excluded too. Per-symbol 1H candles, historical OI, ticker funding and Bybit account long/short ratio are used. Account ratio describes the Bybit account sample; it is not taker buy/sell volume and does not identify whales or institutions. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce per-coin quality.</div>
 </section>
 <section class="panel" id="alertEnginePanel">
@@ -88,10 +110,19 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div id="alertRows" style="margin-top:10px"><div class="small">No alerts yet. The engine evaluates new market scans.</div></div>
  <div class="note" style="margin-top:10px">Cloudflare evaluates BTCUSDT and ETHUSDT on each 15-minute Cron, applies freshness checks and a 45-minute per-symbol/type cooldown, and stores up to 200 alerts in KV for 30 days. This server archive continues to update while the browser is closed. The separate top-30 scanner rules and browser notifications still require this page to be active. Cloudflare archive storage does not itself send a phone push notification.</div>
 </section>
-<section class="panel">
- <h2>Market Intelligence Score <span class="small">(experimental, not a trade signal)</span></h2>
- <div class="row top"><div><div class="score" id="score">--/100</div><div id="bias" class="yellow">Waiting for data</div></div><div style="text-align:right"><div class="label">Price</div><div class="value" id="price">--</div><div class="small" id="change">--</div></div></div>
- <div class="bar"><span id="scorebar"></span></div><div class="note" id="reason" style="margin-top:10px">Score will appear after data loads.</div>
+<section class="panel overview-panel" aria-label="Market Intelligence Overview">
+ <div class="overview-eyebrow">Market command center · Bybit V5 live intelligence</div>
+ <div class="overview-hero">
+  <div class="overview-score-side">
+   <div class="score-gauge" id="scoreGauge" role="img" aria-label="Intelligence score awaiting data" style="--score-angle:0deg"><div class="score-gauge-inner"><div class="score" id="score">--/100</div><div class="score-gauge-caption">Intelligence score</div></div></div>
+   <div style="min-width:0"><div class="label">Current market bias</div><div id="bias" class="yellow">Waiting for data</div><div class="overview-input-note" id="overviewInputs">Waiting for directional input groups…</div></div>
+  </div>
+  <div class="overview-price-side"><div class="overview-symbol" id="overviewSymbol">BTCUSDT</div><div class="label">Last traded price</div><div class="overview-price" id="price">--</div><div class="overview-price-change" id="change">--</div></div>
+ </div>
+ <div class="overview-meta-grid"><div class="overview-meta-card"><span>Primary source quality</span><strong id="overviewSourceQuality">Awaiting 10 source checks</strong></div><div class="overview-meta-card"><span>Score methodology</span><strong>Observed mature CVD + Price / OI context</strong></div></div>
+ <div class="bar overview-legacy-bar" aria-hidden="true"><span id="scorebar"></span></div>
+ <div class="overview-reason" id="reason">Score will appear after data loads. Partial CVD windows and missing inputs are excluded.</div>
+ <div class="note" style="margin-top:9px">Experimental analytical context, not a trade signal. A score of 100 is not a probability of profit or a win-rate estimate.</div>
 </section>
 <section class="panel"><h2>Intelligence Diagnostics</h2><div class="grid">
  <div class="metric"><div class="label">Data Quality</div><div class="value" id="dataQuality">--</div><div class="small" id="dataQualityNote">Waiting for source checks</div></div>
@@ -201,6 +232,7 @@ function renderCoreDataQuality(){
  const healthy=fresh.filter(x=>x.ok).length,failed=fresh.filter(x=>!x.ok).length,pending=10-fresh.length;
  el.textContent=pending===0?Math.round(healthy/10*100)+'/100':'--';color(el,pending===0?healthy/10*100:0);
  note.textContent=healthy+'/10 primary feeds healthy · '+failed+' failed · '+pending+' pending/stale (20m freshness)';
+ const overviewQuality=$('overviewSourceQuality');if(overviewQuality)overviewQuality.textContent=el.textContent==='--'?'Feed checks pending':el.textContent+' · '+healthy+'/10 healthy';
 }
 let backendCollectorStarted=false;
 let serverAlertHistory=[],serverAlertMeta={};
@@ -607,6 +639,8 @@ function coinTag(label,tone=''){
  const allowed=['hot','up','down'].includes(tone)?tone:'';
  return '<span class="coin-tag '+allowed+'">'+safe+'</span>';
 }
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function trendTone(value){return Number.isFinite(value)?(value>0?'green':value<0?'red':'yellow'):'yellow'}
 function renderMultiCoin(){
  const filter=$('multiFilter').value,sort=$('multiSort').value;
  let rows=multiCoinRows.slice();
@@ -618,10 +652,9 @@ function renderMultiCoin(){
  if(filter==='funding')rows=rows.filter(x=>x.fundingExtreme);
  const key={score:'score',volume:'volumeSpike',change24:'change24',oi1h:'oi1h'}[sort]||'score';
  rows.sort((a,b)=>(Number.isFinite(b[key])?b[key]:-Infinity)-(Number.isFinite(a[key])?a[key]:-Infinity));
+ const currentSymbol=$('symbol').value.trim().toUpperCase();
  $('multiCoinRows').innerHTML=rows.length?rows.map(x=>{
-  const sc=Number.isFinite(x.score)?x.score:'--';
-  const scClass=Number.isFinite(x.score)&&x.score>=60?'green':Number.isFinite(x.score)&&x.score<=40?'red':'yellow';
-  const tags=[];
+  const sc=Number.isFinite(x.score)?x.score:'--',scClass=Number.isFinite(x.score)&&x.score>=60?'green':Number.isFinite(x.score)&&x.score<=40?'red':'yellow',tags=[];
   if(x.early)tags.push(coinTag('EARLY','hot'));
   if(Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5)tags.push(coinTag('VOL '+x.volumeSpike.toFixed(1)+'x','hot'));
   if(x.oiSurge)tags.push(coinTag('OI SURGE','up'));
@@ -629,10 +662,34 @@ function renderMultiCoin(){
   if(x.accountShort)tags.push(coinTag('SHORT ACCOUNT SKEW','down'));
   if(x.fundingExtreme)tags.push(coinTag('FUNDING HOT','hot'));
   if(!tags.length)tags.push(coinTag('NORMAL',''));
-  return '<tr><td><button type="button" class="coin-select" data-symbol="'+x.symbol+'">'+x.symbol+'</button><div class="small">Data '+Math.round(x.quality)+'%</div></td>'+
+  return '<tr><td><button type="button" class="coin-select" data-symbol="'+escapeHtml(x.symbol)+'">'+escapeHtml(x.symbol)+'</button><div class="small">Data '+Math.round(x.quality)+'%</div></td>'+
    '<td class="multi-score '+scClass+'">'+sc+'</td><td>'+priceText(x.price)+'</td><td>'+pctCell(x.change24)+'</td><td>'+fmt(x.quoteVolume)+'</td><td>'+pctCell(x.change1h)+'</td><td>'+pctCell(x.change4h)+'</td>'+
    '<td>'+ratioCell(x.volumeSpike)+'</td><td>'+pctCell(x.oi1h)+'</td><td>'+pctCell(x.oi4h)+'</td><td>'+pctCell(x.fundingPct)+'</td><td>'+ratioCell(x.accountLsRatio)+'</td><td><div class="coin-tags">'+tags.join('')+'</div></td></tr>';
  }).join(''):'<tr><td colspan="13" class="small">No coins match this filter, or required data is not available.</td></tr>';
+ const cards=$('multiCoinCards');
+ if(cards)cards.innerHTML=rows.length?rows.map(x=>{
+  const score=Number.isFinite(x.score)?Math.round(clamp(x.score,0,100)):null,scoreClass=score!==null&&score>=60?'green':score!==null&&score<=40?'red':'yellow';
+  const tagList=[];
+  if(x.early)tagList.push(coinTag('EARLY','hot'));
+  if(Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5)tagList.push(coinTag('VOL '+x.volumeSpike.toFixed(1)+'x','hot'));
+  if(x.oiSurge)tagList.push(coinTag('OI SURGE','up'));
+  if(x.accountLong)tagList.push(coinTag('LONG ACCOUNT SKEW','up'));
+  if(x.accountShort)tagList.push(coinTag('SHORT ACCOUNT SKEW','down'));
+  if(x.fundingExtreme)tagList.push(coinTag('FUNDING HOT','hot'));
+  if(!tagList.length)tagList.push(coinTag('NORMAL',''));
+  const selected=x.symbol===currentSymbol?' selected':'',width=score===null?0:score;
+  return '<button type="button" class="mobile-coin-card'+selected+'" data-symbol="'+escapeHtml(x.symbol)+'" aria-label="Open '+escapeHtml(x.symbol)+' market details">'+
+   '<div class="mobile-card-head"><div><div class="mobile-card-symbol">'+escapeHtml(x.symbol)+'</div><div class="mobile-card-quality">DATA QUALITY '+(Number.isFinite(x.quality)?Math.round(x.quality)+'%':'--')+'</div></div>'+
+   '<div class="mobile-card-score '+scoreClass+'"><strong>'+(score===null?'--':score)+'</strong><span>Score</span></div></div>'+
+   '<div class="mobile-card-price"><div><div class="label">Last price</div><strong>'+priceText(x.price)+'</strong></div><div class="mobile-card-change '+trendTone(x.change24)+'">'+pctCell(x.change24)+' <span class="label">24H</span></div></div>'+
+   '<div class="mobile-card-score-line"><div class="chart-status">INTELLIGENCE RANK</div><div class="mobile-card-score-track"><span style="width:'+width+'%;background:'+(scoreClass==='green'?'#38c995':scoreClass==='red'?'#ef6678':'#e5bd62')+'"></span></div></div>'+
+   '<div class="mobile-card-metrics"><div class="mobile-card-metric"><span>1H Change</span><b class="'+trendTone(x.change1h)+'">'+pctCell(x.change1h)+'</b></div>'+
+   '<div class="mobile-card-metric"><span>4H Change</span><b class="'+trendTone(x.change4h)+'">'+pctCell(x.change4h)+'</b></div><div class="mobile-card-metric"><span>OI 1H</span><b class="'+trendTone(x.oi1h)+'">'+pctCell(x.oi1h)+'</b></div>'+
+   '<div class="mobile-card-metric"><span>Volume Spike</span><b>'+(Number.isFinite(x.volumeSpike)?ratioCell(x.volumeSpike):'--')+'</b></div>'+
+   '<div class="mobile-card-metric"><span>Funding</span><b class="'+trendTone(x.fundingPct)+'">'+pctCell(x.fundingPct)+'</b></div>'+
+   '<div class="mobile-card-metric"><span>Account L/S</span><b>'+(Number.isFinite(x.accountLsRatio)?ratioCell(x.accountLsRatio):'--')+'</b></div></div>'+
+   '<div class="mobile-card-tags">'+tagList.join('')+'</div></button>';
+ }).join(''):'<div class="mobile-card-empty">No coins match this filter, or required Bybit data is unavailable.</div>';
 }
 async function mapPool(items,concurrency,worker){
  const out=new Array(items.length);let next=0;
@@ -983,9 +1040,15 @@ function setMetric(id,n,note,formatter=fmt){
  $(id).textContent=formatter(n);color($(id),n);
  $(id+'n').textContent=Number.isFinite(n)?note:'Unavailable — excluded from score';
 }
+function updateOverviewGauge(value){
+ const gauge=$('scoreGauge');if(!gauge)return;
+ if(!Number.isFinite(value)){gauge.style.setProperty('--score-angle','0deg');gauge.style.setProperty('--gauge-color','#718096');gauge.setAttribute('aria-label','Intelligence score unavailable');return;}
+ const score=clamp(value,0,100),tone=score>=62?'#28c58b':score<=38?'#f05b70':'#f2c14e';
+ gauge.style.setProperty('--score-angle',(score*3.6)+'deg');gauge.style.setProperty('--gauge-color',tone);gauge.setAttribute('aria-label','Intelligence score '+Math.round(score)+' out of 100');
+}
 async function load(){
  const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g. BTCUSDT');return;}
- $('symbolTitle').textContent=sym;$('conn').textContent='Updating Bybit V5 market data…';$('refresh').disabled=true;
+ $('symbolTitle').textContent=sym;if($('overviewSymbol'))$('overviewSymbol').textContent=sym;$('conn').textContent='Updating Bybit V5 market data…';$('refresh').disabled=true;
  const urls=[
   ['spot',CRYPTO_WORKER_API+'/klines?category=spot&symbol='+encodeURIComponent(sym)+'&interval=1m&limit=240'],
   ['futures',CRYPTO_WORKER_API+'/klines?category=linear&symbol='+encodeURIComponent(sym)+'&interval=1m&limit=240'],
@@ -1049,13 +1112,15 @@ async function load(){
   $('positionScore').textContent=Number.isFinite(positionScore)?positionScore+'/100':'--';if(Number.isFinite(positionScore))color($('positionScore'),positionScore>55?1:positionScore<45?-1:0);
   $('positionNote').textContent=Number.isFinite(posRaw)?'24H price change + Bybit historical OI context':'Insufficient price/OI data';
   $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · '+(tickerPayload.fundingSource||tickerPayload.source)+' · '+Number(tick.fundingRateInterval||0)+'h interval · '+new Date(tickerPayload.observedAt).toLocaleTimeString():'Unavailable — Bybit V5 fundingRate missing/stale; excluded from score';
-  $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';$('change').textContent=Number.isFinite(priceChange)?'24H '+priceChange.toFixed(2)+'%':'24H change unavailable';
+  $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';$('change').textContent=Number.isFinite(priceChange)?'24H '+(priceChange>=0?'+':'')+priceChange.toFixed(2)+'%':'24H change unavailable';$('change').className='overview-price-change '+trendTone(priceChange);
   const signals=[];if(Number.isFinite(flowRaw))signals.push({value:flowRaw/4,weight:.65,label:'Normalized Bybit Spot/Linear CVD'});if(Number.isFinite(posRaw))signals.push({value:posRaw,weight:.35,label:'Price + Bybit OI context'});
   if(signals.length){
    const weighted=signals.reduce((sum,x)=>sum+x.value*x.weight,0),total=signals.reduce((sum,x)=>sum+x.weight,0),score=Math.max(0,Math.min(100,Math.round(50+50*weighted/total)));
-   $('score').textContent=score+'/100';$('scorebar').style.width=score+'%';$('bias').textContent=score>=62?'Bullish flow bias':score<=38?'Bearish flow bias':'Mixed / Neutral';$('bias').className=score>=62?'green':score<=38?'red':'yellow';
+   $('score').textContent=score+'/100';$('scorebar').style.width=score+'%';updateOverviewGauge(score);
+   $('bias').textContent=score>=62?'Bullish flow bias':score<=38?'Bearish flow bias':'Mixed / Neutral';$('bias').className=score>=62?'green':score<=38?'red':'yellow';
+   $('overviewInputs').textContent=signals.length+'/2 directional input groups available · '+signals.map(x=>x.label).join(' + ');
    $('reason').textContent=signals.map(x=>x.label).join(' · ')+' · '+signals.length+' valid signal group(s) used. Partial CVD windows and missing data are excluded.';
-  }else{$('score').textContent='--/100';$('scorebar').style.width='0%';$('bias').textContent='Insufficient mature data';$('bias').className='yellow';$('reason').textContent='No mature, valid directional inputs are available. Score is withheld rather than guessing.';}
+  }else{$('score').textContent='--/100';$('scorebar').style.width='0%';updateOverviewGauge(NaN);$('overviewInputs').textContent='0/2 mature directional input groups available';$('bias').textContent='Insufficient mature data';$('bias').className='yellow';$('reason').textContent='No mature, valid directional inputs are available. Score is withheld rather than guessing.';}
   const failed=results.filter(([,r])=>!r.ok).map(([k,r])=>k+': '+r.error),oiPeriods=[o1,o4,o1d].filter(Number.isFinite).length;
   $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):' · All Bybit REST sources responded')+' · Bybit OI history '+oiPeriods+'/3 periods';
   $('conn').textContent=failed.length||!tickerFresh?'Bybit REST partially connected':'Bybit V5 data connected';$('conn').className='status '+(failed.length||!tickerFresh?'yellow':'green');lastData={sym};
@@ -1075,6 +1140,7 @@ $('clearAlertsBtn').onclick=clearIntelligenceAlerts;
 $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
+$('multiCoinCards').addEventListener('click',ev=>{const card=ev.target.closest('button[data-symbol]');if(card)selectCoin(card.dataset.symbol)});
 loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
 setInterval(()=>loadMultiCoin(false),5*60*1000);
