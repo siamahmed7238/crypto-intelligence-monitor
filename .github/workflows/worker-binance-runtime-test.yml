@@ -1,4 +1,4 @@
-name: Temporary Binance Worker Runtime Verification
+name: Temporary Exchange Worker Runtime Verification
 on:
   push:
     paths:
@@ -10,12 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify full Bybit public market feed in Singapore-placed Worker
+      - name: Verify all Bybit market feeds via placed Worker
         shell: bash
         run: |
           set -euo pipefail
           base="https://crypto-intelligence-worker.siamahmed7238.workers.dev"
-          for path in "/diagnostics/bybit-full" "/collector/status"; do
+          for path in "/diagnostics/binance" "/collector/status"; do
             echo "===== $path ====="
             curl --silent --show-error --connect-timeout 10 --max-time 90 \
               -H "Accept: application/json" \
