@@ -1,4 +1,4 @@
-name: Temporary Worker verification # validate-updated-DO
+name: Temporary Worker verification # final-check
 on:
   push:
     paths:
@@ -12,7 +12,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, urllib.request, urllib.error
+          import json, urllib.request, urllib.error, time
           base="https://crypto-intelligence-worker.siamahmed7238.workers.dev"
           def get(path):
               req=urllib.request.Request(base+path,headers={"User-Agent":"CIM-live-verification/1.0"})
@@ -38,12 +38,16 @@ jobs:
               if code>=400: report[name]["error"]=data.get("error",data)
               if name=="collector_status":
                   report[name]["data"]={k:data.get(k) for k in ("recoveryState","connections","coverageTrackingStartedAt")}
+              report[name]["backfill"]={market:{symbol:{k:v.get(k) for k in ("lastBackfillStatus","lastBackfillRecoveredTrades")} for symbol,v in data.get("connections",{}).get(market,{}).get("symbols",{}).items()} for market in ("spot","linear")}
               if name=="flow_btc":
                   report[name]["coverage"]={m:{k:{x:v.get(x) for x in ("coveragePct","coverageMinutes","coverageExpectedMinutes","windowMature","coverageStatus","missingCoverageMinutes")} for k,v in data.get("markets",{}).get(m,{}).get("intervals",{}).items() if k in ("1h","24h")} for m in ("spot","futures")}
               if name=="collector_start": report[name]["result"]=data.get("collector",data)
           batches=[]
           for i in range(3):
               code,data=get(f"/scanner?batch={i}")
+              if code!=200 or data.get("ok") is not True:
+                  time.sleep(1)
+                  code,data=get(f"/scanner?batch={i}")
               batches.append((code,data))
           good=[x[1] for x in batches if x[0]==200 and x[1].get("ok") is True]
           if len(good)==3:
@@ -53,7 +57,10 @@ jobs:
               banned={"SOXSUSDT","XAUUSDT","SOXLUSDT","NVDAUSDT","SKHYNIXUSDT","MUUSDT","XAGUSDT"}
               consistent=(len(signatures)==1 and len(symbols)==30 and len(set(symbols))==30 and len(rows)==30 and len({r.get("symbol") for r in rows})==30 and all(r.get("symbol") in symbols for r in rows))
               report["scanner"]={"allBatches200":True,"consistent30":consistent,"universeCount":len(symbols),"rows":len(rows),"symbols":symbols,"knownNonCryptoExcluded":not bool(set(symbols)&banned),"source":good[0].get("sourceNotes",{}).get("universe")}
+              if not consistent or set(symbols)&banned:
+                  raise RuntimeError("Crypto-only scanner validation failed")
           else:
               report["scanner"]={"allBatches200":False,"batchStatuses":[x[0] for x in batches],"errors":[x[1].get("error") for x in batches if x[0]!=200]}
+              raise RuntimeError("Scanner batch verification failed after retry")
           print(json.dumps(report,indent=2))
           PY
