@@ -58,6 +58,21 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 @media(max-width:760px){.desktop-scanner-table{display:none}.mobile-coin-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:11px}.scanner-filter-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 9px}.scanner-filter-row select{width:100%;max-width:none!important;min-width:0}.scanner-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.scanner-summary-grid .metric{padding:9px 8px;min-height:80px}.scanner-summary-grid .label{font-size:10px;line-height:1.25}.scanner-summary-grid .value{font-size:19px}.overview-hero{grid-template-columns:1fr;gap:14px}.overview-score-side{justify-content:space-between}.score-gauge{width:122px;height:122px;flex-basis:122px}.score-gauge-inner .score{font-size:28px}.overview-price-side{text-align:left;padding-top:12px;border-top:1px solid rgba(116,142,169,.2)}.overview-meta-grid{margin-top:13px}}
 @media(min-width:761px){.mobile-coin-grid{display:none!important}.overview-hero{grid-template-columns:minmax(300px,.9fr) minmax(220px,1fr)}}
 @media(max-width:360px){.mobile-card-metrics{gap:5px}.mobile-card-metric{padding:7px 6px}.mobile-card-metric b{font-size:11px}.score-gauge{width:108px;height:108px;flex-basis:108px}.score-gauge-inner .score{font-size:25px}}
+
+/* Interactive technical chart */
+.technical-chart-shell{margin:13px 0 15px;border:1px solid #304258;border-radius:13px;overflow:hidden;background:#0d1723}
+.technical-chart-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 11px;border-bottom:1px solid #26374a;background:#132031}
+.technical-chart-title{font-size:11px;font-weight:800;letter-spacing:.7px;color:#c8d5e3;text-transform:uppercase}
+.technical-chart-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chart-toggle{display:inline-flex;align-items:center;gap:4px;color:#a9b8c9;font-size:10px;white-space:nowrap}.chart-toggle input{width:13px;height:13px;margin:0;accent-color:#49cda1}
+.chart-tool-btn{padding:6px 9px;border:1px solid #3a5068;border-radius:7px;background:#203248;color:#dce6ef;font-size:11px;font-weight:750;min-width:30px}
+.chart-tool-btn:active{background:#2c4560}.chart-legend{display:flex;gap:11px;flex-wrap:wrap;padding:8px 11px 0;font-size:10px;color:#9eafc2}
+.chart-legend-item{display:inline-flex;align-items:center;gap:5px}.chart-legend-dot{width:15px;height:3px;border-radius:4px;display:inline-block}
+.chart-canvas-wrap{position:relative;width:100%;height:320px}#technicalChart{display:block;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.chart-readout{min-height:36px;padding:8px 11px;border-top:1px solid #26374a;color:#a9b8c9;font-size:10px;line-height:1.5;font-variant-numeric:tabular-nums}
+.chart-status{font-size:10px;color:#879bb2;padding:0 11px 9px}
+@media(max-width:760px){.technical-chart-toolbar{align-items:flex-start}.technical-chart-controls{width:100%;justify-content:space-between}.chart-canvas-wrap{height:285px}}
+@media(max-width:360px){.chart-toggle{font-size:9px}}
 </style>
 </head>
 <body>
@@ -165,7 +180,30 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
 <section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · Bybit Linear Futures</h2><div class="row"><label class="label" for="techInterval">Timeframe</label><select id="techInterval" aria-label="Technical timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h" selected>1H</option><option value="4h">4H</option><option value="1d">1D</option></select></div></div>
- <div class="grid">
+ <div class="technical-chart-shell">
+  <div class="technical-chart-toolbar">
+   <div class="technical-chart-title">Interactive price action · Bybit Linear</div>
+   <div class="technical-chart-controls">
+    <label class="chart-toggle"><input type="checkbox" id="chartEma20" checked> EMA20</label>
+    <label class="chart-toggle"><input type="checkbox" id="chartEma50" checked> EMA50</label>
+    <label class="chart-toggle"><input type="checkbox" id="chartEma200" checked> EMA200</label>
+    <button type="button" class="chart-tool-btn" id="chartZoomOut" aria-label="Zoom out">−</button>
+    <button type="button" class="chart-tool-btn" id="chartZoomIn" aria-label="Zoom in">+</button>
+    <button type="button" class="chart-tool-btn" id="chartReset" aria-label="Reset chart view">Reset</button>
+   </div>
+  </div>
+  <div class="chart-legend">
+   <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#38c995"></i>Up candle</span>
+   <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#ef6678"></i>Down candle</span>
+   <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#45c7e8"></i>EMA20</span>
+   <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#efb95d"></i>EMA50</span>
+   <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#a78bfa"></i>EMA200</span>
+  </div>
+  <div class="chart-canvas-wrap"><canvas id="technicalChart" aria-label="Interactive Bybit Linear candlestick chart with EMA overlays and volume" role="img"></canvas></div>
+  <div class="chart-readout" id="technicalChartReadout">Waiting for closed Bybit candles…</div>
+  <div class="chart-status" id="technicalChartStatus">Drag to pan · use + / − to zoom · hover or touch a candle for OHLC details.</div>
+ </div>
+<div class="grid">
   <div class="metric"><div class="label">EMA Alignment</div><div class="value" id="emaAlignment">--</div><div class="small" id="emaAlignmentNote">Loading EMA data…</div></div>
   <div class="metric"><div class="label">RSI (14)</div><div class="value" id="rsiValue">--</div><div class="small" id="rsiNote">Loading momentum…</div></div>
   <div class="metric"><div class="label">MACD Histogram</div><div class="value" id="macdHistogram">--</div><div class="small" id="macdNote">Loading MACD…</div></div>
@@ -845,6 +883,103 @@ function selectCoin(symbol){
  window.scrollTo({top:0,behavior:'smooth'});
 }
 
+
+let technicalChartData=null;
+const technicalChartView={count:90,start:0,show20:true,show50:true,show200:true,crosshairIndex:null,crosshairY:null};
+let technicalChartObserver=null,technicalChartDrag=null;
+function technicalChartReadout(index){
+ const el=$('technicalChartReadout');if(!el||!technicalChartData)return;
+ const c=technicalChartData.candles[index];if(!c){el.textContent='Drag or touch a candle to inspect OHLC data.';return;}
+ el.textContent=new Date(c.time).toLocaleString()+' · O '+priceText(c.open)+' · H '+priceText(c.high)+' · L '+priceText(c.low)+' · C '+priceText(c.close)+' · Vol '+Number(c.volume).toLocaleString('en-US',{maximumFractionDigits:2});
+}
+function drawTechnicalChart(){
+ const canvas=$('technicalChart');if(!canvas||!technicalChartData)return;
+ const rect=canvas.getBoundingClientRect(),W=rect.width,H=rect.height;if(W<80||H<100)return;
+ const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1)),pw=Math.round(W*dpr),ph=Math.round(H*dpr);
+ if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle='#0d1723';ctx.fillRect(0,0,W,H);
+ const left=9,right=67,top=14,bottom=30,volumeHeight=43,priceBottom=H-volumeHeight-bottom-9;
+ const plotWidth=W-left-right,plotHeight=priceBottom-top;if(plotWidth<50||plotHeight<50)return;
+ const candles=technicalChartData.candles,total=candles.length,count=Math.max(1,Math.min(total,technicalChartView.count));
+ technicalChartView.count=count;technicalChartView.start=Math.max(0,Math.min(total-count,technicalChartView.start));
+ const start=technicalChartView.start,visible=candles.slice(start,start+count);
+ if(!visible.length)return;
+ const emaSets=[
+  {values:technicalChartData.ema20,color:'#45c7e8',show:technicalChartView.show20},
+  {values:technicalChartData.ema50,color:'#efb95d',show:technicalChartView.show50},
+  {values:technicalChartData.ema200,color:'#a78bfa',show:technicalChartView.show200}
+ ];
+ const prices=[];visible.forEach(c=>{if(Number.isFinite(c.high)&&Number.isFinite(c.low))prices.push(c.high,c.low);});
+ emaSets.forEach(set=>{if(set.show)set.values.slice(start,start+count).forEach(v=>{if(Number.isFinite(v))prices.push(v);});});
+ if(!prices.length){ctx.fillStyle='#9aabc0';ctx.fillText('No valid candle values',left,top+20);return;}
+ let min=Math.min(...prices),max=Math.max(...prices),range=max-min;if(!Number.isFinite(range)||range<=0)range=Math.max(Math.abs(max)*.002,1);
+ const pad=range*.08;min-=pad;max+=pad;range=max-min;const y=v=>top+(max-v)/range*plotHeight;
+ const step=plotWidth/visible.length,candleWidth=Math.max(2,Math.min(9,step*.62));
+ ctx.font='10px system-ui,Arial';ctx.textBaseline='middle';
+ for(let i=0;i<=4;i++){
+  const yy=top+plotHeight*i/4,price=max-range*i/4;
+  ctx.strokeStyle='rgba(130,151,175,.16)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right+3,yy);ctx.stroke();
+  ctx.fillStyle='#91a4ba';ctx.textAlign='left';ctx.fillText(price.toLocaleString('en-US',{maximumFractionDigits:price<1?5:2}),W-right+7,yy);
+ }
+ const maxVol=Math.max(1,...visible.map(c=>Number.isFinite(c.volume)?c.volume:0));
+ const volTop=priceBottom+12,volBottom=H-bottom+1,volHeight=volBottom-volTop;
+ visible.forEach((c,i)=>{
+  const x=left+step*(i+.5),up=c.close>=c.open,color=up?'#38c995':'#ef6678',v=Number.isFinite(c.volume)?Math.max(0,c.volume):0,vh=v/maxVol*volHeight;
+  ctx.fillStyle=up?'rgba(56,201,149,.28)':'rgba(239,102,120,.28)';ctx.fillRect(x-candleWidth*.42,volBottom-vh,candleWidth*.84,vh);
+  ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();
+  const yOpen=y(c.open),yClose=y(c.close);ctx.fillStyle=color;ctx.fillRect(x-candleWidth/2,Math.min(yOpen,yClose),candleWidth,Math.max(1,Math.abs(yOpen-yClose)));
+ });
+ emaSets.forEach(set=>{
+  if(!set.show)return;ctx.beginPath();ctx.strokeStyle=set.color;ctx.lineWidth=1.5;ctx.lineJoin='round';ctx.lineCap='round';let started=false;
+  for(let i=start;i<start+count;i++){const value=set.values[i];if(!Number.isFinite(value)){started=false;continue;}const x=left+step*(i-start+.5),yy=y(value);if(!started){ctx.moveTo(x,yy);started=true;}else ctx.lineTo(x,yy);}
+  ctx.stroke();
+ });
+ ctx.fillStyle='#8397ad';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('VOL',left,volTop-6);
+ const tickCount=Math.min(5,visible.length);
+ for(let i=0;i<tickCount;i++){
+  const pos=Math.round(i*(visible.length-1)/Math.max(1,tickCount-1)),c=visible[pos],x=left+step*(pos+.5),date=new Date(c.time);
+  const label=technicalChartData.interval==='1d'?date.toLocaleDateString():date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  ctx.fillStyle='#91a4ba';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(label,x,H-7);
+ }
+ const last=visible[visible.length-1],lastY=y(last.close);
+ ctx.strokeStyle='rgba(106,180,164,.65)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(left,lastY);ctx.lineTo(W-right+2,lastY);ctx.stroke();ctx.setLineDash([]);
+ const labelY=Math.max(top,Math.min(priceBottom-15,lastY-8));ctx.fillStyle='#1e7862';ctx.fillRect(W-right+4,labelY,right-8,16);
+ ctx.fillStyle='#e8fff7';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(last.close.toLocaleString('en-US',{maximumFractionDigits:last.close<1?5:2}),W-right+7,labelY+8);
+ if(Number.isInteger(technicalChartView.crosshairIndex)&&technicalChartView.crosshairIndex>=start&&technicalChartView.crosshairIndex<start+count){
+  const idx=technicalChartView.crosshairIndex,x=left+step*(idx-start+.5);
+  ctx.strokeStyle='rgba(222,235,247,.55)';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,volBottom);ctx.stroke();
+  if(Number.isFinite(technicalChartView.crosshairY)&&technicalChartView.crosshairY>=top&&technicalChartView.crosshairY<=priceBottom){ctx.beginPath();ctx.moveTo(left,technicalChartView.crosshairY);ctx.lineTo(W-right+2,technicalChartView.crosshairY);ctx.stroke();}
+  ctx.setLineDash([]);technicalChartReadout(idx);
+ }else technicalChartReadout(start+visible.length-1);
+}
+function setTechnicalChartData(closed,ema20s,ema50s,ema200s,symbol,interval){
+ technicalChartData={symbol,interval,candles:closed.map(k=>({time:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4]),volume:Number(k[5])})),ema20:ema20s,ema50:ema50s,ema200:ema200s};
+ technicalChartView.count=Math.min(90,technicalChartData.candles.length);technicalChartView.start=Math.max(0,technicalChartData.candles.length-technicalChartView.count);
+ technicalChartView.crosshairIndex=null;technicalChartView.crosshairY=null;
+ $('technicalChartStatus').textContent=symbol+' · '+interval+' · '+technicalChartData.candles.length+' closed candles · Drag to pan · + / − to zoom';
+ drawTechnicalChart();
+}
+function initTechnicalChart(){
+ const canvas=$('technicalChart');if(!canvas||canvas.dataset.initialized==='1')return;canvas.dataset.initialized='1';
+ const toggle=(id,key)=>{const el=$(id);if(el)el.addEventListener('change',()=>{technicalChartView[key]=el.checked;drawTechnicalChart();});};
+ toggle('chartEma20','show20');toggle('chartEma50','show50');toggle('chartEma200','show200');
+ const zoom=delta=>{if(!technicalChartData)return;const old=technicalChartView.count,total=technicalChartData.candles.length,next=Math.max(30,Math.min(Math.min(200,total),old+delta));technicalChartView.start=Math.max(0,Math.min(total-next,technicalChartView.start+old-next));technicalChartView.count=next;drawTechnicalChart();};
+ $('chartZoomIn').addEventListener('click',()=>zoom(-15));$('chartZoomOut').addEventListener('click',()=>zoom(15));
+ $('chartReset').addEventListener('click',()=>{if(!technicalChartData)return;technicalChartView.count=Math.min(90,technicalChartData.candles.length);technicalChartView.start=Math.max(0,technicalChartData.candles.length-technicalChartView.count);technicalChartView.crosshairIndex=null;drawTechnicalChart();});
+ canvas.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;technicalChartDrag={x:ev.clientX,start:technicalChartView.start};try{canvas.setPointerCapture(ev.pointerId);}catch{}});
+ canvas.addEventListener('pointermove',ev=>{
+  if(!technicalChartData)return;const rect=canvas.getBoundingClientRect(),left=9,right=67,plotWidth=rect.width-left-right;
+  if(technicalChartDrag){const step=plotWidth/Math.max(1,technicalChartView.count),shift=Math.round((ev.clientX-technicalChartDrag.x)/Math.max(1,step)),total=technicalChartData.candles.length;technicalChartView.start=Math.max(0,Math.min(total-technicalChartView.count,technicalChartDrag.start-shift));drawTechnicalChart();return;}
+  const x=ev.clientX-rect.left,pos=Math.floor((x-left)/Math.max(1,plotWidth)*technicalChartView.count);
+  technicalChartView.crosshairIndex=Math.max(technicalChartView.start,Math.min(technicalChartView.start+technicalChartView.count-1,technicalChartView.start+pos));technicalChartView.crosshairY=ev.clientY-rect.top;drawTechnicalChart();
+ });
+ const endDrag=()=>{technicalChartDrag=null;};canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+ canvas.addEventListener('pointerleave',()=>{if(!technicalChartDrag){technicalChartView.crosshairIndex=null;technicalChartView.crosshairY=null;drawTechnicalChart();}});
+ canvas.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.shiftKey)return;ev.preventDefault();zoom(ev.deltaY<0?-10:10);if(technicalChartData)technicalChartView.crosshairIndex=null;},{passive:false});
+ if('ResizeObserver' in window){technicalChartObserver=new ResizeObserver(()=>drawTechnicalChart());technicalChartObserver.observe(canvas);}else window.addEventListener('resize',drawTechnicalChart);
+}
+
 async function loadTechnical(){
  const sym=$("symbol").value.trim().toUpperCase(),interval=$("techInterval").value;
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
@@ -853,6 +988,7 @@ async function loadTechnical(){
   settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval=5m&limit=288")
  ]);
  if($("symbol").value.trim().toUpperCase()!==sym)return;
+ if($('techInterval').value!==interval)return;
  if(!history.ok||history.data?.ok!==true||!Array.isArray(history.data.data)){
   $("technicalUpdated").textContent="Technical source unavailable · "+(history.error||history.data?.error||"Invalid Bybit candle payload");return;
  }
@@ -862,6 +998,7 @@ async function loadTechnical(){
  const closes=closed.map(k=>Number(k[4])),highs=closed.map(k=>Number(k[2])),lows=closed.map(k=>Number(k[3]));
  if(!closes.every(Number.isFinite)){$("technicalUpdated").textContent="Invalid candle values";return;}
  const ema20s=emaSeries(closes,20),ema50s=emaSeries(closes,50),ema200s=emaSeries(closes,200);
+ setTechnicalChartData(closed,ema20s,ema50s,ema200s,sym,interval);
  const e20=ema20s.at(-1),e50=ema50s.at(-1),e200=ema200s.at(-1),price=closes.at(-1);
  const rsi=rsiSeries(closes,14),rsiNow=rsi.at(-1),macd=macdSeries(closes),macdLine=macd.line.at(-1),macdSignal=macd.signal.at(-1),macdHist=macd.hist.at(-1);
  const up=price>e20&&e20>e50&&e50>e200,down=price<e20&&e20<e50&&e50<e200;
@@ -1141,7 +1278,7 @@ $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
 $('multiCoinCards').addEventListener('click',ev=>{const card=ev.target.closest('button[data-symbol]');if(card)selectCoin(card.dataset.symbol)});
-loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
+initTechnicalChart();loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
 setInterval(()=>loadMultiCoin(false),5*60*1000);
 setInterval(loadPositioning,5*60*1000);
