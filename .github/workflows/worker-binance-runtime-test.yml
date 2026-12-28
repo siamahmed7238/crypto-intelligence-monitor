@@ -10,14 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Call the deployed Worker and print Binance endpoint results
+      - name: Test alternate Binance hosts from Cloudflare Worker
         shell: bash
         run: |
           set -euo pipefail
-          url="https://crypto-intelligence-worker.siamahmed7238.workers.dev/diagnostics/binance"
-          curl --silent --show-error --connect-timeout 10 --max-time 90 \
-            -H "Accept: application/json" \
-            -o "$RUNNER_TEMP/binance-result.json" \
-            -w "HTTP_STATUS=%{http_code} TOTAL_SECONDS=%{time_total}\n" \
-            "$url"
-          python3 -m json.tool "$RUNNER_TEMP/binance-result.json"
+          base="https://crypto-intelligence-worker.siamahmed7238.workers.dev"
+          for path in "/diagnostics/binance-hosts" "/bybit-test?symbol=BTCUSDT" "/bybit-test?symbol=ETHUSDT"; do
+            echo "===== $path ====="
+            curl --silent --show-error --connect-timeout 10 --max-time 90 \
+              -H "Accept: application/json" \
+              -o "$RUNNER_TEMP/result.json" \
+              -w "HTTP_STATUS=%{http_code} TOTAL_SECONDS=%{time_total}\n" \
+              "$base$path"
+            python3 -m json.tool "$RUNNER_TEMP/result.json"
+          done
