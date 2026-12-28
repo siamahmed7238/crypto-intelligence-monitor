@@ -541,19 +541,39 @@ async function mapPool(items,concurrency,worker){
 async function loadMultiCoin(forceRefresh=false){
  if(multiScanBusy)return;multiScanBusy=true;
  const btn=$('multiScanBtn');btn.disabled=true;btn.textContent='Scanning…';
- $('multiCoinStatus').textContent='Loading Bybit V5 top USDT linear perpetual markets and positioning data…';
+ $('multiCoinStatus').textContent='Loading Bybit V5 top USDT perpetuals in three safe batches…';
  try{
-  const result=await settled(CRYPTO_WORKER_API+'/scanner'+(forceRefresh?'?refresh=1':''));
-  if(!result.ok||result.data?.ok!==true)throw Error(result.error||result.data?.error||'Bybit scanner request failed');
-  const data=result.data;multiCoinRows=Array.isArray(data.rows)?data.rows:[];
+  const batchRequests=await Promise.all([0,1,2].map(async batchIndex=>{
+   const result=await settled(CRYPTO_WORKER_API+'/scanner?batch='+batchIndex+(forceRefresh?'&refresh=1':''));
+   return {batchIndex,result};
+  }));
+  const failed=batchRequests.filter(x=>!x.result.ok||x.result.data?.ok!==true);
+  if(failed.length)throw Error(failed.map(x=>'Batch '+(x.batchIndex+1)+': '+(x.result.error||x.result.data?.error||'Bybit scanner request failed')).join(' · '));
+  const batches=batchRequests.map(x=>x.result.data).sort((a,b)=>a.batchIndex-b.batchIndex);
+  const signatures=new Set(batches.map(x=>x.universeSignature));
+  if(signatures.size!==1)throw Error('Bybit top-30 ranking changed during this scan. Press Scan Now once to retry a consistent snapshot.');
+  const universeSymbols=Array.isArray(batches[0].universeSymbols)?batches[0].universeSymbols:[];
+  const universeCount=Number(batches[0].universeCount);
+  if(!universeSymbols.length||universeSymbols.length!==universeCount||new Set(universeSymbols).size!==universeCount||
+     !universeSymbols.every(x=>/^[A-Z0-9]{5,20}$/.test(x))||batches.length!==Number(batches[0].batchCount))
+   throw Error('Bybit returned inconsistent scanner universe metadata');
+  const rows=batches.flatMap(x=>Array.isArray(x.rows)?x.rows:[]);
+  const returnedSymbols=rows.map(x=>x.symbol);
+  if(rows.length!==universeCount||new Set(returnedSymbols).size!==universeCount||
+     universeSymbols.some(x=>!returnedSymbols.includes(x)))
+   throw Error('Incomplete scanner response · expected '+universeCount+' unique coins, received '+rows.length);
+  multiCoinRows=rows;
   evaluateIntelligenceAlerts(multiCoinRows);
-  $('multiScanned').textContent=multiCoinRows.length+'/'+Number(data.universeCount||multiCoinRows.length);
+  $('multiScanned').textContent=multiCoinRows.length+'/'+universeCount;
   $('multiEarly').textContent=String(multiCoinRows.filter(x=>x.early).length);
   $('multiVolume').textContent=String(multiCoinRows.filter(x=>Number.isFinite(x.volumeSpike)&&x.volumeSpike>=1.5).length);
-  renderMultiCoin();multiLastScan=Date.parse(data.collectedAt)||Date.now();
+  renderMultiCoin();
+  multiLastScan=Date.parse(batches.map(x=>x.collectedAt).sort().at(-1))||Date.now();
   const errors=multiCoinRows.reduce((n,x)=>n+(Array.isArray(x.sourceErrors)?x.sourceErrors.length:0),0);
-  $('multiCoinStatus').textContent='Bybit V5 · '+multiCoinRows.length+'/'+Number(data.universeCount||multiCoinRows.length)+' contracts · '+errors+
-   ' source errors · '+(data.cacheHit?'cached':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+' · account ratio is not taker flow';
+  const errorPreview=multiCoinRows.flatMap(x=>(x.sourceErrors||[]).map(e=>x.symbol+': '+String(e))).slice(0,2).join(' · ');
+  $('multiCoinStatus').textContent='Bybit V5 · '+multiCoinRows.length+'/'+universeCount+' contracts · '+errors+
+   ' source errors · '+(batches.every(x=>x.cacheHit)?'cached':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+
+   (errors?' · '+errorPreview.slice(0,220):' · all per-coin sources returned')+' · account ratio is not taker flow';
  }catch(error){$('multiCoinStatus').textContent='Bybit scanner unavailable: '+error.message;
   if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="13" class="small">Scanner could not load Bybit V5 data. Press Scan Now to retry.</td></tr>';
  }finally{multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';}
