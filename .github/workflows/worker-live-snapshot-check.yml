@@ -1,4 +1,4 @@
-name: Temporary Worker verification
+name: Temporary Worker verification # run
 on:
   push:
     paths:
