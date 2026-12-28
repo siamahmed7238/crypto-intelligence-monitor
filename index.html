@@ -305,8 +305,17 @@ async function refreshCollectorStatus(){
  $('collectorGaps').textContent=String(gaps);
  const longest=Math.max(Number(spot.longestObservedGapSec||0),Number(linear.longestObservedGapSec||0));
  $('collectorGapsNote').textContent='Spot '+Number(spot.gapCount||0)+' · Linear '+Number(linear.gapCount||0)+' · longest observed '+durationText(longest);
+ const backfillEntries=[
+  ['Spot BTC',spot.symbols?.BTCUSDT],['Spot ETH',spot.symbols?.ETHUSDT],
+  ['Linear BTC',linear.symbols?.BTCUSDT],['Linear ETH',linear.symbols?.ETHUSDT]
+ ];
+ const backfillSummary=backfillEntries.map(([label,x])=>{
+  const status=String(x?.lastBackfillStatus||'not_attempted').replaceAll('_',' ');
+  const recovered=Number(x?.lastBackfillRecoveredTrades)||0;
+  return label+' '+status+(recovered?' ('+recovered+' recovered)':'');
+ }).join(' · ');
  $('collectorTelemetryNote').textContent='Recovery state: '+String(d.recoveryState||'unknown')+' · newest message '+durationText(d.lastMessageAgeSec)+
-  ' ago · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
+  ' ago · REST reconnect recovery: '+backfillSummary+' · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
  $('collectorStatus').textContent='Bybit server collector · Spot '+(spot.health||'unknown')+' · Linear '+(linear.health||'unknown')+
   (d.checkedAt?' · checked '+new Date(d.checkedAt).toLocaleTimeString():'')+(spot.lastClose?' · Spot last close '+spot.lastClose:'')+(linear.lastClose?' · Linear last close '+linear.lastClose:'');
 }
@@ -562,7 +571,12 @@ async function loadMultiCoin(forceRefresh=false){
  $('multiCoinStatus').textContent='Loading Bybit V5 top USDT perpetuals in three safe batches…';
  try{
   const batchRequests=await Promise.all([0,1,2].map(async batchIndex=>{
-   const result=await settled(CRYPTO_WORKER_API+'/scanner?batch='+batchIndex+(forceRefresh?'&refresh=1':''));
+   const url=CRYPTO_WORKER_API+'/scanner?batch='+batchIndex+(forceRefresh?'&refresh=1':'');
+   let result=await settled(url);
+   if(!result.ok||result.data?.ok!==true){
+    await new Promise(resolve=>setTimeout(resolve,700));
+    result=await settled(CRYPTO_WORKER_API+'/scanner?batch='+batchIndex);
+   }
    return {batchIndex,result};
   }));
   const failed=batchRequests.filter(x=>!x.result.ok||x.result.data?.ok!==true);
