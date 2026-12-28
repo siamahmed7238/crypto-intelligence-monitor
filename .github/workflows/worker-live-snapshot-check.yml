@@ -1,0 +1,57 @@
+name: Temporary Worker verification
+on:
+  push:
+    paths:
+      - ".github/workflows/worker-live-snapshot-check.yml"
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test deployed Crypto Intelligence Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request, sys, time
+          base = "https://crypto-intelligence-worker.siamahmed7238.workers.dev"
+          def get(path):
+              req=urllib.request.Request(base+path,headers={"User-Agent":"CIM-live-verification/1.0"})
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  body=r.read().decode()
+                  return r.status,json.loads(body)
+          report={}
+          for name,path in [
+              ("health","/health"),
+              ("collector_start","/collector/start"),
+              ("collector_status","/collector/status"),
+              ("flow_btc","/flow?symbol=BTCUSDT"),
+              ("ticker_btc","/ticker?symbol=BTCUSDT"),
+              ("book_spot","/orderbook?category=spot&symbol=BTCUSDT"),
+              ("book_linear","/orderbook?category=linear&symbol=BTCUSDT"),
+              ("sweep_btc","/sweeps?symbol=BTCUSDT"),
+          ]:
+              status,data=get(path)
+              report[name]={"http":status,"ok":data.get("ok",True)}
+              if name=="collector_status":
+                  report[name]["recoveryState"]=data.get("recoveryState")
+                  report[name]["connections"]=data.get("connections",{})
+              if name=="flow_btc":
+                  report[name]["coverage"]={m:{k:{x:v.get(x) for x in ("coveragePct","coverageMinutes","coverageExpectedMinutes","windowMature","coverageStatus","missingCoverageMinutes")} for k,v in data.get("markets",{}).get(m,{}).get("intervals",{}).items() if k in ("1h","24h")} for m in ("spot","futures")}
+              if name=="collector_start":
+                  report[name]["result"]=data.get("collector",data)
+          batches=[]
+          for i in range(3):
+              status,data=get(f"/scanner?batch={i}")
+              if status!=200 or data.get("ok") is not True:
+                  raise RuntimeError(f"scanner batch {i} failed: {status} {data}")
+              batches.append(data)
+          signatures={x.get("universeSignature") for x in batches}
+          symbols=[s for b in batches for s in b.get("universeSymbols",[])]
+          rows=[r for b in batches for r in b.get("rows",[])]
+          if len(signatures)!=1 or len(symbols)!=30 or len(set(symbols))!=30 or len(rows)!=30 or len({r.get("symbol") for r in rows})!=30:
+              raise RuntimeError(f"inconsistent scanner batches: signatures={signatures}, symbols={len(symbols)}, rows={len(rows)}")
+          if any(any(t in s for t in ("XAU","XAG","NVDA","SOXL","SOXS","SKHYNIX","MUUSDT")) for s in symbols):
+              raise RuntimeError("non-crypto symbols still present in scanner: "+repr(symbols))
+          report["scanner"]={"ok":True,"universeCount":len(symbols),"uniqueRows":len(rows),"signature":next(iter(signatures)),"symbols":symbols,"universeSource":batches[0].get("sourceNotes",{}).get("universe")}
+          print(json.dumps(report,indent=2))
+          PY
