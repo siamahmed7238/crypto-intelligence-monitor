@@ -47,7 +47,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 </section>
 <section class="panel" id="multiCoinPanel">
  <div class="row top">
-  <div><h2>Multi-Coin Intelligence Scanner · Top 30 USDT Perpetuals</h2><div class="small" id="multiCoinStatus">Waiting for market scan…</div></div>
+  <div><h2>Multi-Coin Intelligence Scanner · Top 30 Crypto USDT Perpetuals</h2><div class="small" id="multiCoinStatus">Waiting for market scan…</div></div>
   <button id="multiScanBtn" type="button">Scan Now</button>
  </div>
  <div class="row" style="margin:10px 0">
@@ -71,7 +71,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
    <tbody id="multiCoinRows"><tr><td colspan="13" class="small">Waiting for first scan…</td></tr></tbody>
   </table>
  </div>
- <div class="note" style="margin-top:10px">Universe: Bybit V5 eligible USDT linear perpetual contracts ranked by 24H turnover. Per-symbol 1H candles, historical OI, ticker funding and Bybit account long/short ratio are used. Account ratio describes the Bybit account sample; it is not taker buy/sell volume and does not identify whales or institutions. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce per-coin quality.</div>
+ <div class="note" style="margin-top:10px">Universe: Bybit V5 crypto-only USDT linear perpetuals ranked by 24H turnover. TradFi stock, commodity, forex and ETF contracts are excluded using instrument metadata; stablecoin-base contracts are excluded too. Per-symbol 1H candles, historical OI, ticker funding and Bybit account long/short ratio are used. Account ratio describes the Bybit account sample; it is not taker buy/sell volume and does not identify whales or institutions. Scores rank observed activity; they are not buy/sell signals. Missing fields remain unavailable and reduce per-coin quality.</div>
 </section>
 <section class="panel" id="alertEnginePanel">
  <div class="row top">
@@ -108,7 +108,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label" id="spot1dLabel">1D rolling (24H) · Partial History</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
-</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. History starts when the server collector was activated; older trades are not backfilled. During initial collection, 1H, 4H and 1D totals may match because the same available trades fall inside all three windows. Active trade minutes and elapsed history span are shown separately. History span does not guarantee gap-free WebSocket uptime; check collector connection status and last-message time as well.</div></section>
+</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. On reconnect, the server attempts bounded REST recovery (up to 60 recent Spot trades and 1,000 Linear trades per symbol); recovery is accepted only when the returned history overlaps the last stored trade. Longer or unanchored gaps stay incomplete and are not invented. Each window reports per-symbol observed trade-minute coverage; a mature window requires at least 99.5% observed coverage plus a full elapsed window. A covered minute means at least one valid publicTrade message or a bounded REST replay was observed for that symbol in that minute; it does not prove gap-free delivery within every second. Older history before coverage tracking began remains unverified.</div></section>
 <section class="panel"><h2>Futures CVD · Bybit Linear Perpetual</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
@@ -175,7 +175,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 <div class="small" id="liqStatus">Waiting for server-side liquidation data…</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 <section class="panel"><h2>How to read this</h2><div class="note">Price ↑ + OI ↑ = new positions entering (not proof they are all longs). Positive CVD = aggressive buyers dominate the sampled period. Positive funding = longs pay shorts. Rising OI + positive funding + crowded long positioning can increase long-squeeze risk. Always confirm with price structure and volume.</div></section>
 </main>
-<footer>Public market data only; no exchange login, API key or order placement. Current Funding, main REST ticker, historical OI, 5m sweep candles and Order Book snapshots use Bybit V5 public APIs; Spot/Linear candles, ticker/funding, OI history, order books, sweep detection and the Multi-Coin Scanner use Bybit V5 public APIs through the Cloudflare Worker. The 10-feed Data Quality score covers Bybit V5 Spot/Linear 1m and 1D candles, Bybit historical OI 1H/4H/24H, Bybit ticker/funding and Bybit Spot/Linear order books; optional feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT; history starts at collector activation. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Collector uptime combines persisted connection-session timing and recent exchange WebSocket messages; observed gaps are per-symbol trade-timestamp gaps over 90 seconds and do not prove complete feed coverage. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
+<footer>Public market data only; no exchange login, API key or order placement. Current Funding, main REST ticker, historical OI, 5m sweep candles and Order Book snapshots use Bybit V5 public APIs; Spot/Linear candles, ticker/funding, OI history, order books, sweep detection and the Multi-Coin Scanner use Bybit V5 public APIs through the Cloudflare Worker. The 10-feed Data Quality score covers Bybit V5 Spot/Linear 1m and 1D candles, Bybit historical OI 1H/4H/24H, Bybit ticker/funding and Bybit Spot/Linear order books; optional feeds are shown separately. Persistent CVD and liquidation collection uses Bybit public Spot and Linear streams for BTCUSDT and ETHUSDT. Reconnect REST recovery is limited to recent-trade windows and cannot repair older or unanchored outages. CVD mature status requires a full history window and at least 99.5% observed per-symbol trade-minute coverage; that minute-level check does not prove gap-free delivery inside every second. Cloudflare server alerts are evaluated every 15 minutes and stored in KV, but no phone push delivery is configured. Collector telemetry exposes reconnects and per-symbol trade-timestamp gaps over 90 seconds. Liquidations are Bybit-only observed forced orders, not total-market liquidations or a predictive heatmap. Account ratio is not whale or institutional identity. Not financial advice.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const CRYPTO_WORKER_API='https://crypto-intelligence-worker.siamahmed7238.workers.dev';
@@ -219,12 +219,14 @@ async function refreshBackendFlow(){
  const markets=r.data.markets||{},s=markets.spot?.intervals||{},f=markets.futures?.intervals||{};
  const describeWindow=x=>{
   const span=Number(x?.historySpanPct)||0,active=Number(x?.activeTradeMinutes)||0,expected=Number(x?.expectedMinutes)||0,trades=Number(x?.trades)||0,metricAge=Number(x?.cacheAgeSec)||0;
-  return (x?.windowMature===true?'window age reached':'PARTIAL HISTORY')+' · elapsed since collector start '+span.toFixed(1)+'% · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · metric updated '+metricAge+'s ago; elapsed span is not proof of gap-free coverage';
+  const coverage=Number(x?.coveragePct),covered=Number(x?.coverageMinutes)||0,coverageExpected=Number(x?.coverageExpectedMinutes)||0;
+  const coverageText=Number.isFinite(coverage)?coverage.toFixed(1)+'% ('+covered+'/'+coverageExpected+' minutes)':'not yet reported';
+  return (x?.windowMature===true?'OBSERVED COVERAGE THRESHOLD MET':'COVERAGE INCOMPLETE')+' · trade-minute coverage '+coverageText+' · elapsed history '+span.toFixed(1)+'% · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · updated '+metricAge+'s ago; minute observations do not prove gap-free seconds';
  };
  const apply=(id,x)=>{if(!x||!Number.isFinite(Number(x.netUsd))){$(id).textContent='--';$(id+'n').textContent='CVD window unavailable';return;}setMetric(id,Number(x.netUsd),'Bybit server CVD · '+describeWindow(x));};
  apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
- $('spot1dLabel').textContent='1D rolling (24H) · '+(s['24h']?.windowMature===true?'24H span reached':'PARTIAL HISTORY '+(Number(s['24h']?.historySpanPct)||0).toFixed(1)+'%');
- $('fut1dLabel').textContent='1D rolling (24H) · '+(f['24h']?.windowMature===true?'24H span reached':'PARTIAL HISTORY '+(Number(f['24h']?.historySpanPct)||0).toFixed(1)+'%');
+ $('spot1dLabel').textContent='1D rolling (24H) · '+(s['24h']?.windowMature===true?'Coverage threshold met':'Coverage '+(Number.isFinite(Number(s['24h']?.coveragePct))?Number(s['24h']?.coveragePct).toFixed(1)+'%':'not reported'));
+ $('fut1dLabel').textContent='1D rolling (24H) · '+(f['24h']?.windowMature===true?'Coverage threshold met':'Coverage '+(Number.isFinite(Number(f['24h']?.coveragePct))?Number(f['24h']?.coveragePct).toFixed(1)+'%':'not reported'));
  const s5=s['5m'],f5=f['5m'];
  for(const [x,id,noteId] of [[s5,'liveSpotFlow','liveSpotFlowNote'],[f5,'liveFuturesFlow','liveFuturesFlowNote']]){
   if(x&&Number.isFinite(Number(x.netUsd))){
