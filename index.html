@@ -968,14 +968,25 @@ function initTechnicalChart(){
  const zoom=delta=>{if(!technicalChartData)return;const old=technicalChartView.count,total=technicalChartData.candles.length,next=Math.max(30,Math.min(Math.min(200,total),old+delta));technicalChartView.start=Math.max(0,Math.min(total-next,technicalChartView.start+old-next));technicalChartView.count=next;drawTechnicalChart();};
  $('chartZoomIn').addEventListener('click',()=>zoom(-15));$('chartZoomOut').addEventListener('click',()=>zoom(15));
  $('chartReset').addEventListener('click',()=>{if(!technicalChartData)return;technicalChartView.count=Math.min(90,technicalChartData.candles.length);technicalChartView.start=Math.max(0,technicalChartData.candles.length-technicalChartView.count);technicalChartView.crosshairIndex=null;drawTechnicalChart();});
- canvas.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;technicalChartDrag={x:ev.clientX,start:technicalChartView.start};try{canvas.setPointerCapture(ev.pointerId);}catch{}});
+ canvas.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse'&&ev.button!==0)return;technicalChartDrag={x:ev.clientX,start:technicalChartView.start,moved:false};try{canvas.setPointerCapture(ev.pointerId);}catch{}});
  canvas.addEventListener('pointermove',ev=>{
   if(!technicalChartData)return;const rect=canvas.getBoundingClientRect(),left=9,right=67,plotWidth=rect.width-left-right;
-  if(technicalChartDrag){const step=plotWidth/Math.max(1,technicalChartView.count),shift=Math.round((ev.clientX-technicalChartDrag.x)/Math.max(1,step)),total=technicalChartData.candles.length;technicalChartView.start=Math.max(0,Math.min(total-technicalChartView.count,technicalChartDrag.start-shift));drawTechnicalChart();return;}
+  if(technicalChartDrag){
+   const delta=ev.clientX-technicalChartDrag.x;
+   if(Math.abs(delta)>4){technicalChartDrag.moved=true;const step=plotWidth/Math.max(1,technicalChartView.count),shift=Math.round(delta/Math.max(1,step)),total=technicalChartData.candles.length;technicalChartView.start=Math.max(0,Math.min(total-technicalChartView.count,technicalChartDrag.start-shift));drawTechnicalChart();}
+   return;
+  }
   const x=ev.clientX-rect.left,pos=Math.floor((x-left)/Math.max(1,plotWidth)*technicalChartView.count);
   technicalChartView.crosshairIndex=Math.max(technicalChartView.start,Math.min(technicalChartView.start+technicalChartView.count-1,technicalChartView.start+pos));technicalChartView.crosshairY=ev.clientY-rect.top;drawTechnicalChart();
  });
- const endDrag=()=>{technicalChartDrag=null;};canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+ const endDrag=ev=>{
+  if(technicalChartDrag&&!technicalChartDrag.moved&&technicalChartData&&ev){
+   const rect=canvas.getBoundingClientRect(),left=9,right=67,plotWidth=rect.width-left-right,x=ev.clientX-rect.left,pos=Math.floor((x-left)/Math.max(1,plotWidth)*technicalChartView.count);
+   technicalChartView.crosshairIndex=Math.max(technicalChartView.start,Math.min(technicalChartView.start+technicalChartView.count-1,technicalChartView.start+pos));technicalChartView.crosshairY=ev.clientY-rect.top;drawTechnicalChart();
+  }
+  technicalChartDrag=null;
+ };
+ canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',()=>{technicalChartDrag=null;});
  canvas.addEventListener('pointerleave',()=>{if(!technicalChartDrag){technicalChartView.crosshairIndex=null;technicalChartView.crosshairY=null;drawTechnicalChart();}});
  canvas.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.shiftKey)return;ev.preventDefault();zoom(ev.deltaY<0?-10:10);if(technicalChartData)technicalChartView.crosshairIndex=null;},{passive:false});
  if('ResizeObserver' in window){technicalChartObserver=new ResizeObserver(()=>drawTechnicalChart());technicalChartObserver.observe(canvas);}else window.addEventListener('resize',drawTechnicalChart);
