@@ -45,7 +45,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 .mobile-card-head,.mobile-card-price,.mobile-card-score-line{display:flex;align-items:center;justify-content:space-between;gap:10px}.mobile-card-symbol{font-size:15px;font-weight:850;letter-spacing:.2px}.mobile-card-quality{font-size:10px;color:#93a6bc;margin-top:3px}
 .mobile-card-score{min-width:49px;text-align:center;border:1px solid #3a4e64;background:#1c3044;border-radius:10px;padding:6px 8px}.mobile-card-score strong{display:block;font-size:17px;line-height:1.1}.mobile-card-score span{font-size:9px;color:#9aabc0;text-transform:uppercase;letter-spacing:.6px}
 .mobile-card-price{margin:12px 0 10px;align-items:flex-end}.mobile-card-price strong{font-size:22px;font-weight:800;letter-spacing:-.4px}.mobile-card-change{font-size:13px;font-weight:750}
-.mobile-card-score-track{height:5px;background:#2a3b4e;border-radius:9px;overflow:hidden;flex:1}.mobile-card-score-track span{display:block;height:100%;border-radius:9px}
+.mobile-card-score-track{height:5px;background:#2a3b4e;border-radius:9px;overflow:hidden;flex:1}.mobile-card-score-track span{display:block;height:100%;border-radius:9px}.mobile-card-rank-caption{font-size:9px;color:#91a4ba;letter-spacing:.4px;white-space:nowrap}
 .mobile-card-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.mobile-card-metric{min-width:0;background:rgba(7,15,25,.28);border:1px solid rgba(70,91,116,.32);border-radius:9px;padding:8px}.mobile-card-metric span{display:block;font-size:9px;color:#91a4ba;text-transform:uppercase;letter-spacing:.5px}.mobile-card-metric b{display:block;font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mobile-card-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.mobile-card-tags .coin-tag{font-size:9px}.mobile-card-empty{border:1px dashed #3b4d62;border-radius:12px;padding:18px;color:#9aabc0;text-align:center;font-size:12px}
 .overview-panel{overflow:hidden;position:relative;background:radial-gradient(ellipse at 92% 0%,rgba(38,130,116,.14),transparent 42%),linear-gradient(145deg,#1b2a3c,#172332)}.overview-eyebrow{font-size:10px;letter-spacing:1.4px;font-weight:800;color:#8ca4bb;text-transform:uppercase;margin-bottom:13px}
@@ -720,7 +720,7 @@ function renderMultiCoin(){
    '<div class="mobile-card-head"><div><div class="mobile-card-symbol">'+escapeHtml(x.symbol)+'</div><div class="mobile-card-quality">DATA QUALITY '+(Number.isFinite(x.quality)?Math.round(x.quality)+'%':'--')+'</div></div>'+
    '<div class="mobile-card-score '+scoreClass+'"><strong>'+(score===null?'--':score)+'</strong><span>Score</span></div></div>'+
    '<div class="mobile-card-price"><div><div class="label">Last price</div><strong>'+priceText(x.price)+'</strong></div><div class="mobile-card-change '+trendTone(x.change24)+'">'+pctCell(x.change24)+' <span class="label">24H</span></div></div>'+
-   '<div class="mobile-card-score-line"><div class="chart-status">INTELLIGENCE RANK</div><div class="mobile-card-score-track"><span style="width:'+width+'%;background:'+(scoreClass==='green'?'#38c995':scoreClass==='red'?'#ef6678':'#e5bd62')+'"></span></div></div>'+
+   '<div class="mobile-card-score-line"><div class="mobile-card-rank-caption">INTELLIGENCE RANK</div><div class="mobile-card-score-track"><span style="width:'+width+'%;background:'+(scoreClass==='green'?'#38c995':scoreClass==='red'?'#ef6678':'#e5bd62')+'"></span></div></div>'+
    '<div class="mobile-card-metrics"><div class="mobile-card-metric"><span>1H Change</span><b class="'+trendTone(x.change1h)+'">'+pctCell(x.change1h)+'</b></div>'+
    '<div class="mobile-card-metric"><span>4H Change</span><b class="'+trendTone(x.change4h)+'">'+pctCell(x.change4h)+'</b></div><div class="mobile-card-metric"><span>OI 1H</span><b class="'+trendTone(x.oi1h)+'">'+pctCell(x.oi1h)+'</b></div>'+
    '<div class="mobile-card-metric"><span>Volume Spike</span><b>'+(Number.isFinite(x.volumeSpike)?ratioCell(x.volumeSpike):'--')+'</b></div>'+
@@ -877,6 +877,7 @@ function clearIntelligenceAlerts(){
 function selectCoin(symbol){
  if(!/^[A-Z0-9]{5,20}$/.test(symbol))return;
  $('symbol').value=symbol;
+ renderMultiCoin();
  load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();
  if(symbol.toLowerCase()!==aggSymbol)connectAggTrades();
  if(symbol.toLowerCase()!==lastSymbol){liqs=[];renderLiq();connectLiq()}
