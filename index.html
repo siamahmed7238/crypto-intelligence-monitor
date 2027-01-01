@@ -65,7 +65,13 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 .tv-advanced-chart-host .tradingview-widget-container{width:100%;height:100%}
 .tv-advanced-chart-host .tradingview-widget-container__widget{width:100%;height:calc(100% - 32px)}
 .tv-chart-loading{height:100%;display:flex;align-items:center;justify-content:center;color:#9eafc2;font-size:12px}
-@media(max-width:760px){.tv-advanced-chart-host{height:430px;min-height:380px}}
+.chart-toolbar-actions{display:flex;align-items:center;gap:9px}
+.chart-fullscreen-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid #3a5068;border-radius:8px;background:#203248;color:#dce6ef;cursor:pointer}
+.chart-fullscreen-btn:active{background:#2c4560}
+.technical-chart-shell:fullscreen,.technical-chart-shell.chart-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:99999!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;display:flex!important;flex-direction:column!important;background:#0d1723!important}
+.technical-chart-shell:fullscreen .tv-advanced-chart-host,.technical-chart-shell.chart-fullscreen-fallback .tv-advanced-chart-host{flex:1 1 auto;width:100%;height:auto;min-height:0}
+.technical-chart-shell:fullscreen .tradingview-widget-container,.technical-chart-shell.chart-fullscreen-fallback .tradingview-widget-container{height:100%!important}
+@media(max-width:760px){.tv-advanced-chart-host{height:430px;min-height:380px}.technical-chart-shell:fullscreen .technical-chart-toolbar,.technical-chart-shell.chart-fullscreen-fallback .technical-chart-toolbar{padding-top:max(9px,env(safe-area-inset-top));padding-left:max(9px,env(safe-area-inset-left));padding-right:max(9px,env(safe-area-inset-right))}}
 .technical-chart-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 11px;border-bottom:1px solid #26374a;background:#132031}
 .technical-chart-title{font-size:11px;font-weight:800;letter-spacing:.7px;color:#c8d5e3;text-transform:uppercase}
 .technical-chart-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -184,11 +190,16 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
-<section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · TradingView Chart</h2><div class="row"><label class="label" for="techInterval">Timeframe</label><select id="techInterval" aria-label="Technical timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h" selected>1H</option><option value="4h">4H</option><option value="1d">1D</option></select></div></div>
- <div class="technical-chart-shell">
+<section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · TradingView Chart</h2></div>
+ <div class="technical-chart-shell" id="technicalChartShell">
   <div class="technical-chart-toolbar">
    <div class="technical-chart-title" id="technicalChartTitle">TradingView · waiting for selected market</div>
-   <span class="small">Bybit USDT Perpetual</span>
+   <div class="chart-toolbar-actions">
+    <span class="small">Bybit USDT Perpetual</span>
+    <button type="button" id="tvFullscreenBtn" class="chart-fullscreen-btn" aria-label="View chart fullscreen" title="View chart fullscreen" aria-pressed="false">
+     <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
+   </div>
   </div>
   <div id="tvAdvancedChartHost" class="tv-advanced-chart-host" aria-label="TradingView advanced price chart">
    <div class="tv-chart-loading">Loading TradingView chart…</div>
@@ -197,18 +208,18 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="chart-readout" id="technicalChartReadout">Use TradingView's timeframe, indicators and drawing tools inside the chart.</div>
  </div>
 <div class="grid">
-  <div class="metric"><div class="label">EMA Alignment</div><div class="value" id="emaAlignment">--</div><div class="small" id="emaAlignmentNote">Loading EMA data…</div></div>
-  <div class="metric"><div class="label">RSI (14)</div><div class="value" id="rsiValue">--</div><div class="small" id="rsiNote">Loading momentum…</div></div>
-  <div class="metric"><div class="label">MACD Histogram</div><div class="value" id="macdHistogram">--</div><div class="small" id="macdNote">Loading MACD…</div></div>
-  <div class="metric"><div class="label">EMA 20</div><div class="value" id="ema20">--</div><div class="small">Fast trend reference</div></div>
-  <div class="metric"><div class="label">EMA 50</div><div class="value" id="ema50">--</div><div class="small">Medium trend reference</div></div>
-  <div class="metric"><div class="label">EMA 200</div><div class="value" id="ema200">--</div><div class="small">Long trend reference</div></div>
+  <div class="metric"><div class="label">EMA Alignment · 1H</div><div class="value" id="emaAlignment">--</div><div class="small" id="emaAlignmentNote">Loading EMA data…</div></div>
+  <div class="metric"><div class="label">RSI (14) · 1H</div><div class="value" id="rsiValue">--</div><div class="small" id="rsiNote">Loading momentum…</div></div>
+  <div class="metric"><div class="label">MACD Histogram · 1H</div><div class="value" id="macdHistogram">--</div><div class="small" id="macdNote">Loading MACD…</div></div>
+  <div class="metric"><div class="label">EMA 20 · 1H</div><div class="value" id="ema20">--</div><div class="small">Fast trend reference</div></div>
+  <div class="metric"><div class="label">EMA 50 · 1H</div><div class="value" id="ema50">--</div><div class="small">Medium trend reference</div></div>
+  <div class="metric"><div class="label">EMA 200 · 1H</div><div class="value" id="ema200">--</div><div class="small">Long trend reference</div></div>
   <div class="metric"><div class="label">24H Rolling VWAP</div><div class="value" id="vwap24">--</div><div class="small" id="vwapNote">Loading volume-weighted price…</div></div>
   <div class="metric"><div class="label">RSI Divergence</div><div class="value" id="rsiDivergence">--</div><div class="small" id="rsiDivergenceNote">Checking confirmed swing pivots…</div></div>
-  <div class="metric"><div class="label">Breakout / Retest</div><div class="value" id="breakoutStatus">--</div><div class="small" id="breakoutNote">Checking prior range…</div></div>
+  <div class="metric"><div class="label">Breakout / Retest · 1H</div><div class="value" id="breakoutStatus">--</div><div class="small" id="breakoutNote">Checking prior range…</div></div>
  </div>
  <div class="small" id="technicalUpdated">Technical data not updated yet.</div>
- <div class="note" style="margin-top:8px">The price chart is provided independently by TradingView using the selected Bybit USDT Perpetual symbol when available. EMA, RSI, MACD, divergence, VWAP and breakout metrics below still require the dashboard exchange-candle feed; they are marked unavailable rather than inferred when that feed fails. VWAP is calculated only when selected-timeframe and 5-minute candles come from the same exchange and market. Breakout scans the previous 20 completed candles; retest requires price to revisit and hold the broken level. Indicators are descriptive and can lag or produce false signals.</div>
+ <div class="note" style="margin-top:8px">Change the chart timeframe using TradingView's own toolbar. Dashboard EMA, RSI, MACD, divergence and breakout metrics below are calculated separately from closed 1H exchange candles and do not change when the TradingView timeframe changes. The 24H VWAP uses the matching 5-minute feed and is withheld if its source differs. Metrics are marked unavailable rather than inferred when the dashboard candle feed fails. Breakout scans the previous 20 completed 1H candles; retest requires price to revisit and hold the broken level. Indicators are descriptive and can lag or produce false signals.</div>
 </section>
 <section class="panel"><h2>Market Positioning · Public Account Data</h2>
  <div class="grid">
@@ -997,12 +1008,11 @@ function clearTechnicalView(message,symbol,interval){
  $("technicalChartReadout").textContent="Chart source: TradingView · Technical metric source: dashboard exchange feed · "+message;
  $("technicalUpdated").textContent="Technical metrics unavailable · "+message;
 }
-const tradingViewIntervals={"5m":"5","15m":"15","1h":"60","4h":"240","1d":"D"};
 function renderTradingViewChart(){
- const sym=$("symbol").value.trim().toUpperCase(),interval=$("techInterval").value,host=$("tvAdvancedChartHost");
+ const sym=$("symbol").value.trim().toUpperCase(),host=$("tvAdvancedChartHost");
  if(!host||! /^[A-Z0-9]{5,20}$/.test(sym))return;
  const tvSymbol="BYBIT:"+sym+".P";
- $("technicalChartTitle").textContent="TradingView · "+tvSymbol+" · "+interval.toUpperCase();
+ $("technicalChartTitle").textContent="TradingView · "+tvSymbol+" · timeframe set inside chart";
  $("technicalChartStatus").textContent="Loading "+tvSymbol+" from TradingView · chart data is separate from dashboard CVD, OI, funding and order-book feeds.";
  $("technicalChartReadout").textContent="Use TradingView chart controls for timeframe, indicators, zoom and drawing tools.";
  host.innerHTML="";
@@ -1014,7 +1024,7 @@ function renderTradingViewChart(){
  script.type="text/javascript";script.async=true;
  script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
  const config={
-  autosize:true,symbol:tvSymbol,interval:tradingViewIntervals[interval]||"60",
+  autosize:true,symbol:tvSymbol,interval:"60",
   timezone:"Asia/Dhaka",theme:"dark",style:"1",locale:"en",
   withdateranges:true,hide_side_toolbar:false,allow_symbol_change:true,
   save_image:false,calendar:false,support_host:"https://www.tradingview.com",
@@ -1035,15 +1045,59 @@ function renderTradingViewChart(){
  };
  container.appendChild(widget);container.appendChild(script);host.appendChild(container);
 }
+function tradingViewFullscreenActive(){
+ const shell=$("technicalChartShell");
+ return !!shell&&(document.fullscreenElement===shell||document.webkitFullscreenElement===shell||shell.classList.contains("chart-fullscreen-fallback"));
+}
+function updateTradingViewFullscreenButton(){
+ const button=$("tvFullscreenBtn");if(!button)return;
+ const active=tradingViewFullscreenActive();
+ button.setAttribute("aria-pressed",active?"true":"false");
+ button.setAttribute("aria-label",active?"Exit chart fullscreen":"View chart fullscreen");
+ button.title=active?"Exit chart fullscreen":"View chart fullscreen";
+ button.innerHTML=active
+  ?'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>'
+  :'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+}
+async function toggleTradingViewFullscreen(){
+ const shell=$("technicalChartShell");if(!shell)return;
+ const active=tradingViewFullscreenActive();
+ if(active){
+  if(document.fullscreenElement===shell&&document.exitFullscreen)await document.exitFullscreen();
+  else if(document.webkitFullscreenElement===shell&&document.webkitExitFullscreen)document.webkitExitFullscreen();
+  shell.classList.remove("chart-fullscreen-fallback");
+ }else{
+  try{
+   if(shell.requestFullscreen)await shell.requestFullscreen({navigationUI:"hide"});
+   else if(shell.webkitRequestFullscreen)shell.webkitRequestFullscreen();
+   else throw new Error("Fullscreen API unavailable");
+  }catch(error){
+   shell.classList.add("chart-fullscreen-fallback");
+  }
+ }
+ updateTradingViewFullscreenButton();
+ window.dispatchEvent(new Event("resize"));
+}
+function initTradingViewFullscreen(){
+ const button=$("tvFullscreenBtn");if(!button)return;
+ button.addEventListener("click",toggleTradingViewFullscreen);
+ document.addEventListener("fullscreenchange",()=>{updateTradingViewFullscreenButton();window.dispatchEvent(new Event("resize"));});
+ document.addEventListener("webkitfullscreenchange",()=>{updateTradingViewFullscreenButton();window.dispatchEvent(new Event("resize"));});
+ document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&$("technicalChartShell")?.classList.contains("chart-fullscreen-fallback")){
+   $("technicalChartShell").classList.remove("chart-fullscreen-fallback");updateTradingViewFullscreenButton();
+  }
+ });
+ updateTradingViewFullscreenButton();
+}
 async function loadTechnical(){
- const sym=$("symbol").value.trim().toUpperCase(),interval=$("techInterval").value;
+ const sym=$("symbol").value.trim().toUpperCase(),interval="1h";
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
  const [history,vwapHistory]=await Promise.all([
   settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval="+encodeURIComponent(interval)+"&limit=260&fallback=chart"),
   settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval=5m&limit=288&fallback=chart")
  ]);
  if($("symbol").value.trim().toUpperCase()!==sym)return;
- if($('techInterval').value!==interval)return;
  if(!history.ok||history.data?.ok!==true||!Array.isArray(history.data.data)){
   clearTechnicalView("Technical source unavailable · "+(history.error||history.data?.error||"Invalid exchange candle payload"),sym,interval);return;
  }
@@ -1329,7 +1383,7 @@ function renderLiq(){
  $('liq').innerHTML=liqs.length?liqs.map(x=>'<div class="liqrow"><span>'+x.time+' · <b class="'+(x.side==='SELL'?'red':'green')+'">'+(x.side==='SELL'?'Long liquidated':'Short liquidated')+'</b></span><span>$'+x.price.toLocaleString()+' · '+fmt(x.usd)+'</span></div>').join(''):'<div class="small">No liquidation events received yet.</div>';
 }
 $('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}if(next!==aggSymbol)connectAggTrades();renderTradingViewChart();load();loadOrderBook();loadPositioning();loadSweeps();loadTechnical();refreshBackendPositioning();loadMultiCoin()};
-$('techInterval').onchange=()=>{renderTradingViewChart();loadTechnical();};
+
 $('multiScanBtn').onclick=()=>loadMultiCoin(true);
 $('enableAlertsBtn').onclick=enableBrowserAlerts;
 $('clearAlertsBtn').onclick=clearIntelligenceAlerts;
@@ -1337,7 +1391,7 @@ $('multiFilter').onchange=renderMultiCoin;
 $('multiSort').onchange=renderMultiCoin;
 $('multiCoinRows').addEventListener('click',ev=>{const btn=ev.target.closest('button[data-symbol]');if(btn)selectCoin(btn.dataset.symbol)});
 $('multiCoinCards').addEventListener('click',ev=>{const card=ev.target.closest('button[data-symbol]');if(card)selectCoin(card.dataset.symbol)});
-renderTradingViewChart();loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
+initTradingViewFullscreen();renderTradingViewChart();loadAlertStorage();loadServerAlerts();connectLiq();connectAggTrades();loadTechnical();loadMultiCoin();startBackendCollector();
 setInterval(load,15*60*1000);
 setInterval(()=>loadMultiCoin(false),5*60*1000);
 setInterval(loadPositioning,5*60*1000);
