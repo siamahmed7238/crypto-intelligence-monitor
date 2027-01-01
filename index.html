@@ -179,10 +179,10 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
-<section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · Bybit Linear Futures</h2><div class="row"><label class="label" for="techInterval">Timeframe</label><select id="techInterval" aria-label="Technical timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h" selected>1H</option><option value="4h">4H</option><option value="1d">1D</option></select></div></div>
+<section class="panel"><div class="row top"><h2>Advanced Technical Intelligence · Exchange-Sourced Candles</h2><div class="row"><label class="label" for="techInterval">Timeframe</label><select id="techInterval" aria-label="Technical timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h" selected>1H</option><option value="4h">4H</option><option value="1d">1D</option></select></div></div>
  <div class="technical-chart-shell">
   <div class="technical-chart-toolbar">
-   <div class="technical-chart-title">Interactive price action · Bybit Linear</div>
+   <div class="technical-chart-title" id="technicalChartTitle">Interactive price action · Source pending</div>
    <div class="technical-chart-controls">
     <label class="chart-toggle"><input type="checkbox" id="chartEma20" checked> EMA20</label>
     <label class="chart-toggle"><input type="checkbox" id="chartEma50" checked> EMA50</label>
@@ -199,8 +199,8 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
    <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#efb95d"></i>EMA50</span>
    <span class="chart-legend-item"><i class="chart-legend-dot" style="background:#a78bfa"></i>EMA200</span>
   </div>
-  <div class="chart-canvas-wrap"><canvas id="technicalChart" aria-label="Interactive Bybit Linear candlestick chart with EMA overlays and volume" role="img"></canvas></div>
-  <div class="chart-readout" id="technicalChartReadout">Waiting for closed Bybit candles…</div>
+  <div class="chart-canvas-wrap"><canvas id="technicalChart" aria-label="Interactive candlestick chart with EMA overlays and volume" role="img"></canvas></div>
+  <div class="chart-readout" id="technicalChartReadout">Waiting for closed exchange candles…</div>
   <div class="chart-status" id="technicalChartStatus">Drag to pan · use + / − to zoom · hover or touch a candle for OHLC details.</div>
  </div>
 <div class="grid">
@@ -215,7 +215,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="metric"><div class="label">Breakout / Retest</div><div class="value" id="breakoutStatus">--</div><div class="small" id="breakoutNote">Checking prior range…</div></div>
  </div>
  <div class="small" id="technicalUpdated">Technical data not updated yet.</div>
- <div class="note" style="margin-top:8px">EMA, RSI, MACD and divergence use closed USDⓈ-M Futures candles in the selected timeframe. VWAP is a rolling 24-hour estimate from 5-minute candles. Breakout scans the previous 20 completed candles; retest requires price to revisit and hold the broken level. Indicators are descriptive and can lag or produce false signals.</div>
+ <div class="note" style="margin-top:8px">EMA, RSI, MACD and divergence use closed candles from the source shown above. Source priority is Bybit Linear Futures, then Binance USDⓈ-M Futures; Binance Spot is used only as a clearly labeled last-resort fallback and is not a substitute for Futures prices or volume. VWAP is calculated only when the selected-timeframe and 5-minute candles come from the same exchange and market. Breakout scans the previous 20 completed candles; retest requires price to revisit and hold the broken level. Indicators are descriptive and can lag or produce false signals.</div>
 </section>
 <section class="panel"><h2>Market Positioning · Public Account Data</h2>
  <div class="grid">
@@ -954,11 +954,11 @@ function drawTechnicalChart(){
   ctx.setLineDash([]);technicalChartReadout(idx);
  }else technicalChartReadout(start+visible.length-1);
 }
-function setTechnicalChartData(closed,ema20s,ema50s,ema200s,symbol,interval){
+function setTechnicalChartData(closed,ema20s,ema50s,ema200s,symbol,interval,sourceLabel){
  technicalChartData={symbol,interval,candles:closed.map(k=>({time:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4]),volume:Number(k[5])})),ema20:ema20s,ema50:ema50s,ema200:ema200s};
  technicalChartView.count=Math.min(90,technicalChartData.candles.length);technicalChartView.start=Math.max(0,technicalChartData.candles.length-technicalChartView.count);
  technicalChartView.crosshairIndex=null;technicalChartView.crosshairY=null;
- $('technicalChartStatus').textContent=symbol+' · '+interval+' · '+technicalChartData.candles.length+' closed candles · Tap or hover a candle for OHLC details · drag to pan · + / − to zoom';
+ $('technicalChartStatus').textContent=symbol+' · '+interval+' · '+technicalChartData.candles.length+' closed candles · '+sourceLabel+' · Tap or hover a candle for OHLC details · drag to pan · + / − to zoom';
  drawTechnicalChart();
 }
 function initTechnicalChart(){
@@ -992,25 +992,36 @@ function initTechnicalChart(){
  if('ResizeObserver' in window){technicalChartObserver=new ResizeObserver(()=>drawTechnicalChart());technicalChartObserver.observe(canvas);}else window.addEventListener('resize',drawTechnicalChart);
 }
 
+function clearTechnicalView(message,symbol,interval){
+ technicalChartData=null;technicalChartView.crosshairIndex=null;technicalChartView.crosshairY=null;
+ const canvas=$("technicalChart");if(canvas){const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));const ctx=canvas.getContext("2d");if(ctx){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,rect.width,rect.height);ctx.fillStyle="#0d1723";ctx.fillRect(0,0,rect.width,rect.height);ctx.fillStyle="#9aabc0";ctx.font="11px system-ui,Arial";ctx.fillText("No valid current candle data",12,24);}}
+ $("technicalChartTitle").textContent="Interactive price action · Data unavailable";$("technicalChartStatus").textContent=symbol+" · "+interval+" · chart cleared because current candles are unavailable";$("technicalChartReadout").textContent=message;
+ for(const [id,note] of [["emaAlignment","emaAlignmentNote"],["rsiValue","rsiNote"],["macdHistogram","macdNote"],["ema20","emaAlignmentNote"],["ema50","emaAlignmentNote"],["ema200","emaAlignmentNote"],["vwap24","vwapNote"],["rsiDivergence","rsiDivergenceNote"],["breakoutStatus","breakoutNote"]]){$(id).textContent="Unavailable";$(id).className="value yellow";$(note).textContent=message;}
+ $("technicalUpdated").textContent=message;
+}
 async function loadTechnical(){
  const sym=$("symbol").value.trim().toUpperCase(),interval=$("techInterval").value;
  if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
  const [history,vwapHistory]=await Promise.all([
-  settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval="+encodeURIComponent(interval)+"&limit=260"),
-  settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval=5m&limit=288")
+  settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval="+encodeURIComponent(interval)+"&limit=260&fallback=chart"),
+  settled(CRYPTO_WORKER_API+"/klines?category=linear&symbol="+encodeURIComponent(sym)+"&interval=5m&limit=288&fallback=chart")
  ]);
  if($("symbol").value.trim().toUpperCase()!==sym)return;
  if($('techInterval').value!==interval)return;
  if(!history.ok||history.data?.ok!==true||!Array.isArray(history.data.data)){
-  $("technicalUpdated").textContent="Technical source unavailable · "+(history.error||history.data?.error||"Invalid Bybit candle payload");return;
+  clearTechnicalView("Technical source unavailable · "+(history.error||history.data?.error||"Invalid exchange candle payload"),sym,interval);return;
  }
  const rows=history.data.data,lastClosed=rows.length-2;
- if(lastClosed<205){$("technicalUpdated").textContent="Insufficient candles for EMA 200 · received "+rows.length;return;}
+ if(lastClosed<205){clearTechnicalView("Insufficient closed candles for EMA 200 · received "+rows.length,sym,interval);return;}
  const closed=rows.slice(0,lastClosed+1);
  const closes=closed.map(k=>Number(k[4])),highs=closed.map(k=>Number(k[2])),lows=closed.map(k=>Number(k[3]));
- if(!closes.every(Number.isFinite)){$("technicalUpdated").textContent="Invalid candle values";return;}
+ if(!closes.every(Number.isFinite)||!highs.every(Number.isFinite)||!lows.every(Number.isFinite)) {clearTechnicalView("Invalid candle values · chart and indicators withheld",sym,interval);return;}
  const ema20s=emaSeries(closes,20),ema50s=emaSeries(closes,50),ema200s=emaSeries(closes,200);
- setTechnicalChartData(closed,ema20s,ema50s,ema200s,sym,interval);
+ const sourceProvider=String(history.data.provider||history.data.source||"Unknown exchange"),sourceMarket=String(history.data.marketCategory||history.data.category||"linear");
+ const sourceLabel=sourceMarket==="spot"?sourceProvider+" · Spot fallback (not Futures)":sourceProvider+" · Linear Futures";
+ $("technicalChartTitle").textContent="Interactive price action · "+sourceLabel;
+ $("technicalChart").setAttribute("aria-label","Interactive "+sourceLabel+" candlestick chart with EMA overlays and volume");
+ setTechnicalChartData(closed,ema20s,ema50s,ema200s,sym,interval,sourceLabel);
  const e20=ema20s.at(-1),e50=ema50s.at(-1),e200=ema200s.at(-1),price=closes.at(-1);
  const rsi=rsiSeries(closes,14),rsiNow=rsi.at(-1),macd=macdSeries(closes),macdLine=macd.line.at(-1),macdSignal=macd.signal.at(-1),macdHist=macd.hist.at(-1);
  const up=price>e20&&e20>e50&&e50>e200,down=price<e20&&e20<e50&&e50<e200;
@@ -1026,8 +1037,11 @@ async function loadTechnical(){
  $("rsiNote").textContent="RSI 14 · "+rsiState;
  $("macdHistogram").textContent=priceText(macdHist);color($("macdHistogram"),macdHist);
  $("macdNote").textContent="MACD "+priceText(macdLine)+" · Signal "+priceText(macdSignal)+" · "+(macdHist>0?"Positive histogram":macdHist<0?"Negative histogram":"Flat");
+ const vwapProvider=String(vwapHistory.data?.provider||vwapHistory.data?.source||"Unknown exchange"),vwapMarket=String(vwapHistory.data?.marketCategory||vwapHistory.data?.category||"linear");
  if(!vwapHistory.ok||vwapHistory.data?.ok!==true||!Array.isArray(vwapHistory.data.data)||vwapHistory.data.data.length<12){
-  $("vwap24").textContent="Unavailable";$("vwapNote").textContent=vwapHistory.error||vwapHistory.data?.error||"Not enough Bybit 5m candles";
+  $("vwap24").textContent="Unavailable";$("vwapNote").textContent=vwapHistory.error||vwapHistory.data?.error||"Not enough 5m candles from the selected source";
+ }else if(vwapProvider!==sourceProvider||vwapMarket!==sourceMarket){
+  $("vwap24").textContent="Unavailable";$("vwapNote").textContent="VWAP withheld: 5m candle source differs from selected-timeframe candle source";
  }else{
   const vrows=vwapHistory.data.data.slice(0,-1);let pv=0,vol=0;
   for(const k of vrows){const h=Number(k[2]),l=Number(k[3]),cl=Number(k[4]),v=Number(k[5]);if([h,l,cl,v].every(Number.isFinite)){pv+=((h+l+cl)/3)*v;vol+=v;}}
@@ -1043,7 +1057,7 @@ async function loadTechnical(){
  $("breakoutStatus").textContent=breakout.type;
  $("breakoutStatus").className="value "+(breakout.side==="Bullish"?"green":breakout.side==="Bearish"?"red":"yellow");
  $("breakoutNote").textContent=Number.isFinite(breakout.level)?"Reference level "+priceText(breakout.level):"Previous 20-candle range · close-confirmed";
- $("technicalUpdated").textContent="Updated "+new Date().toLocaleString()+" · "+sym+" · "+interval+" · "+closed.length+" closed candles";
+ $("technicalUpdated").textContent="Updated "+new Date().toLocaleString()+" · "+sym+" · "+interval+" · "+closed.length+" closed candles · Source: "+sourceLabel+(sourceMarket==="spot"?" · WARNING: Spot data, not Futures":"");
 }
 async function loadPositioning(){
  const sym=$('symbol').value.trim().toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(sym))return;
