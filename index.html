@@ -166,7 +166,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label" id="spot1dLabel">1D rolling (24H) · Partial History</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
-</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. On reconnect, the server attempts bounded REST recovery (up to 60 recent Spot trades and 1,000 Linear trades per symbol); recovery is accepted only when the returned history overlaps the last stored trade. Longer or unanchored gaps stay incomplete and are not invented. Each window reports per-symbol observed trade-minute coverage; a mature window requires at least 99.5% observed coverage plus a full elapsed window. A covered minute means at least one valid publicTrade message or a bounded REST replay was observed for that symbol in that minute; it does not prove gap-free delivery within every second. Older history before coverage tracking began remains unverified. The CVD activity counter counts minute buckets containing trades; the coverage counter counts minutes with an observed publicTrade message or bounded REST recovery since coverage tracking began. These are separate counters, so a one-minute difference does not by itself prove a feed gap.</div></section>
+</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. On reconnect, the server attempts bounded REST recovery (up to 60 recent Spot trades and 1,000 Linear trades per symbol); recovery is accepted only when the returned history overlaps the last stored trade. Longer or unanchored gaps stay incomplete and are not invented. Each window reports per-symbol observed trade-minute coverage; a mature window requires at least 99.5% observed coverage plus a full elapsed window. Coverage is derived from validated, persisted per-symbol CVD trade-minute buckets. REST replay contributes only minutes containing actual recovered trades; empty minutes between timestamps are not assumed to have been observed. A covered minute means valid trade activity was persisted in that minute; it does not prove gap-free delivery within every second. History before coverage tracking began remains unverified.</div></section>
 <section class="panel"><h2>Futures CVD · Bybit Linear Perpetual</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
@@ -499,11 +499,28 @@ const flowState={
  futures:{rows:[],head:0,net:0,buy:0,sell:0,count:0}
 };
 async function get(url){
- const response=await fetch(url),raw=await response.text();let payload=null;
- try{payload=raw?JSON.parse(raw):null}catch{}
- if(!response.ok)throw Error(payload?.error||payload?.message||('HTTP '+response.status+' · '+raw.slice(0,180)));
- if(!payload||typeof payload!=='object')throw Error('Invalid JSON response from '+url);
- return payload;
+ let lastError=null;
+ for(let attempt=0;attempt<2;attempt++){
+  let response,raw,payload=null;
+  try{
+   response=await fetch(url,{cache:'no-store'});
+   raw=await response.text();
+  }catch(error){
+   lastError=error;
+   const transient=error?.name==='AbortError'||error?.name==='TypeError'||/failed to fetch|network error|load failed/i.test(String(error));
+   if(attempt===0&&transient){await new Promise(resolve=>setTimeout(resolve,350));continue;}
+   throw Error('Network request failed'+(error?.message?' · '+error.message:'')+' · '+url);
+  }
+  try{payload=raw?JSON.parse(raw):null}catch{}
+  if(!response.ok){
+   const message=payload?.error||payload?.message||('HTTP '+response.status+' · '+raw.slice(0,180));
+   if(attempt===0&&[429,502,503,504].includes(response.status)){await new Promise(resolve=>setTimeout(resolve,450));continue;}
+   throw Error(message);
+  }
+  if(!payload||typeof payload!=='object')throw Error('Invalid JSON response from '+url);
+  return payload;
+ }
+ throw Error(lastError?.message||'Temporary network failure · '+url);
 }
 async function settled(url){try{return {ok:true,data:await get(url)}}catch(error){return {ok:false,error:error.message}}}
 function cvd(klines,count){
@@ -751,7 +768,7 @@ async function loadMultiCoin(forceRefresh=false){
  const btn=$('multiScanBtn');btn.disabled=true;btn.textContent='Scanning…';
  $('multiCoinStatus').textContent='Loading Bybit V5 top USDT perpetuals in three safe batches…';
  try{
-  const batchRequests=await Promise.all([0,1,2].map(async batchIndex=>{
+  const requestBatch=async batchIndex=>{
    const url=CRYPTO_WORKER_API+'/scanner?batch='+batchIndex+(forceRefresh?'&refresh=1':'');
    let result=await settled(url);
    if(!result.ok||result.data?.ok!==true){
@@ -759,7 +776,12 @@ async function loadMultiCoin(forceRefresh=false){
     result=await settled(CRYPTO_WORKER_API+'/scanner?batch='+batchIndex);
    }
    return {batchIndex,result};
-  }));
+  };
+  const firstBatch=await requestBatch(0);
+  if(!firstBatch.result.ok||firstBatch.result.data?.ok!==true)
+   throw Error('Batch 1: '+(firstBatch.result.error||firstBatch.result.data?.error||'Bybit scanner universe could not be prepared'));
+  const remainingBatches=await Promise.all([1,2].map(requestBatch));
+  const batchRequests=[firstBatch,...remainingBatches];
   const failed=batchRequests.filter(x=>!x.result.ok||x.result.data?.ok!==true);
   if(failed.length)throw Error(failed.map(x=>'Batch '+(x.batchIndex+1)+': '+(x.result.error||x.result.data?.error||'Bybit scanner request failed')).join(' · '));
   const batches=batchRequests.map(x=>x.result.data).sort((a,b)=>a.batchIndex-b.batchIndex);
@@ -784,9 +806,13 @@ async function loadMultiCoin(forceRefresh=false){
   multiLastScan=Date.parse(batches.map(x=>x.collectedAt).sort().at(-1))||Date.now();
   const errors=multiCoinRows.reduce((n,x)=>n+(Array.isArray(x.sourceErrors)?x.sourceErrors.length:0),0);
   const errorPreview=multiCoinRows.flatMap(x=>(x.sourceErrors||[]).map(e=>x.symbol+': '+String(e))).slice(0,2).join(' · ');
+  const universe=batches[0];
+  const universeNote=universe.universeFallback
+   ?' · restricted to last-verified 30-symbol universe ('+Math.max(0,Math.floor(Number(universe.universeAgeSec||0)/60))+'m old); current Bybit tickers refreshed'+(universe.universeWarning?' · '+universe.universeWarning:'')
+   :' · live Bybit instrument catalog';
   $('multiCoinStatus').textContent='Bybit V5 · '+multiCoinRows.length+'/'+universeCount+' contracts · '+errors+
    ' source errors · '+(batches.every(x=>x.cacheHit)?'cached':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+
-   (errors?' · '+errorPreview.slice(0,220):' · all per-coin sources returned')+' · account ratio is not taker flow';
+   (errors?' · '+errorPreview.slice(0,220):' · all per-coin sources returned')+universeNote+' · account ratio is not taker flow';
  }catch(error){$('multiCoinStatus').textContent='Bybit scanner unavailable: '+error.message;
   if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="13" class="small">Scanner could not load Bybit V5 data. Press Scan Now to retry.</td></tr>';
  }finally{multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';}
@@ -1036,6 +1062,10 @@ function renderTradingViewChart(){
   ]
  };
  script.textContent=JSON.stringify(config);
+ script.onload=()=>{
+  if($("symbol").value.trim().toUpperCase()!==sym)return;
+  $("technicalChartStatus").textContent="TradingView embed loaded for "+tvSymbol+" · chart timeframe and tools are controlled inside TradingView.";
+ };
  script.onerror=()=>{
   if($("symbol").value.trim().toUpperCase()!==sym)return;
   $("technicalChartStatus").textContent="TradingView embed script could not load. Check connection or open the chart directly.";
@@ -1265,10 +1295,10 @@ async function loadOrderBook(){
  if($('symbol').value.trim().toUpperCase()!==sym)return;
  const normalize=(r,market)=>{
   const d=r.data;
-  if(!r.ok)return {ok:false,source:'Bybit V5 '+market,error:r.error||'Worker request failed'};
-  if(!d||d.ok!==true||!Array.isArray(d.bids)||!Array.isArray(d.asks)||!d.bids.length||!d.asks.length)return {ok:false,source:d?.source||'Bybit V5 '+market,error:d?.error||'Invalid order-book payload'};
+  if(!r.ok)return {ok:false,source:market+' exchange order book',error:r.error||'Worker request failed'};
+  if(!d||d.ok!==true||!Array.isArray(d.bids)||!Array.isArray(d.asks)||!d.bids.length||!d.asks.length)return {ok:false,source:d?.source||market+' exchange order book',error:d?.error||'Invalid order-book payload'};
   const stamp=Number(d.exchangeTimestamp),age=Date.now()-stamp;
-  if(!Number.isFinite(stamp)||age< -30000||age>60000)return {ok:false,source:d.source||'Bybit V5 '+market,error:'Exchange order-book timestamp stale or invalid'};
+  if(!Number.isFinite(stamp)||age< -30000||age>60000)return {ok:false,source:d.source||market+' exchange order book',error:'Exchange order-book timestamp stale or invalid'};
   return {ok:true,data:{bids:d.bids,asks:d.asks},exchangeTimestamp:stamp,source:d.source||'Bybit V5 '+market,levels:'bids '+Number(d.levels?.bids||d.bids.length)+' / asks '+Number(d.levels?.asks||d.asks.length)};
  };
  const spot=normalize(spotRaw,'Spot'),linear=normalize(linearRaw,'Linear');
@@ -1276,9 +1306,10 @@ async function loadOrderBook(){
   const available=[spot,linear].filter(x=>x.ok),states='Spot '+(spot.ok?'available':'unavailable')+' · Linear Futures '+(linear.ok?'available':'unavailable');
   if(available.length){
    const latestExchangeTime=Math.max(...available.map(x=>x.exchangeTimestamp));
-   $('bookUpdated').textContent='Bybit V5 exchange snapshot '+new Date(latestExchangeTime).toLocaleTimeString()+' · '+sym+' · '+states+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
+   const providers=available.map(x=>x.source).join(' · ');
+   $('bookUpdated').textContent='Exchange order-book snapshot '+new Date(latestExchangeTime).toLocaleTimeString()+' · '+sym+' · '+states+' · '+providers+' · Spot up to 50 levels · Linear up to 100 levels · ±0.5% midpoint band';
   }else{
-   $('bookUpdated').textContent='Bybit V5 order book unavailable · '+sym+' · '+states+' · no valid exchange snapshot received';
+   $('bookUpdated').textContent='Order books unavailable from configured exchanges · '+sym+' · '+states+' · no valid exchange snapshot received';
   }
 }
 function oiChange(rows){
