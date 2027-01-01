@@ -372,7 +372,7 @@ async function refreshBackendFlow(){
  const trackedAt=availableCoverage.map(x=>Date.parse(x.coverageTrackingStartedAt||'')).filter(Number.isFinite);
  $('cvdCoverageOverall').textContent=matureCount===6?'ALL WINDOWS READY':availableCoverage.length===6?'TRACKING ACTIVE':'PARTIAL DATA';
  $('cvdCoverageOverall').className='coverage-state'+(matureCount===6?' good':'');
- $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule · card percentages show feed-observed minutes against the complete window; activity-bucket counts are separate and may differ when collection began before coverage tracking'+(trackedAt.length?' · tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
+ $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule · percentages count validated, persisted trade-minute buckets; minutes without observed trade activity remain unverified; this does not prove gap-free delivery within each second'+(trackedAt.length?' · tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
  const make24hCoverageLabel=x=>{
   if(!x)return '1D rolling (24H) · coverage unavailable';
   const stats=getCoverageStats(x),status=x.windowMature===true?'THRESHOLD MET':'INCOMPLETE';
