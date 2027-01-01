@@ -130,7 +130,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="overview-hero">
   <div class="overview-score-side">
    <div class="score-gauge" id="scoreGauge" role="img" aria-label="Intelligence score awaiting data" style="--score-angle:0deg"><div class="score-gauge-inner"><div class="score" id="score">--/100</div><div class="score-gauge-caption">Intelligence score</div></div></div>
-   <div style="min-width:0"><div class="label">Current market bias</div><div id="bias" class="yellow">Waiting for data</div><div class="overview-input-note" id="overviewInputs">Waiting for directional input groups…</div></div>
+   <div style="min-width:0"><div class="label">Current flow bias</div><div id="bias" class="yellow">Waiting for data</div><div class="overview-input-note" id="overviewInputs">Waiting for directional input groups…</div></div>
   </div>
   <div class="overview-price-side"><div class="overview-symbol" id="overviewSymbol">BTCUSDT</div><div class="label">Last traded price</div><div class="overview-price" id="price">--</div><div class="overview-price-change" id="change">--</div></div>
  </div>
@@ -155,7 +155,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label" id="spot1dLabel">1D rolling (24H) · Partial History</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Waiting for persistent Bybit server CVD</div></div>
-</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. On reconnect, the server attempts bounded REST recovery (up to 60 recent Spot trades and 1,000 Linear trades per symbol); recovery is accepted only when the returned history overlaps the last stored trade. Longer or unanchored gaps stay incomplete and are not invented. Each window reports per-symbol observed trade-minute coverage; a mature window requires at least 99.5% observed coverage plus a full elapsed window. A covered minute means at least one valid publicTrade message or a bounded REST replay was observed for that symbol in that minute; it does not prove gap-free delivery within every second. Older history before coverage tracking began remains unverified.</div></section>
+</div><div class="note">Each value is a rolling time window calculated from Bybit trade messages and persisted in one-minute buckets. On reconnect, the server attempts bounded REST recovery (up to 60 recent Spot trades and 1,000 Linear trades per symbol); recovery is accepted only when the returned history overlaps the last stored trade. Longer or unanchored gaps stay incomplete and are not invented. Each window reports per-symbol observed trade-minute coverage; a mature window requires at least 99.5% observed coverage plus a full elapsed window. A covered minute means at least one valid publicTrade message or a bounded REST replay was observed for that symbol in that minute; it does not prove gap-free delivery within every second. Older history before coverage tracking began remains unverified. The CVD activity counter counts minute buckets containing trades; the coverage counter counts minutes with an observed publicTrade message or bounded REST recovery since coverage tracking began. These are separate counters, so a one-minute difference does not by itself prove a feed gap.</div></section>
 <section class="panel"><h2>Futures CVD · Bybit Linear Perpetual</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Waiting for persistent Bybit server CVD</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Waiting for persistent Bybit server CVD</div></div>
@@ -333,7 +333,7 @@ async function refreshBackendFlow(){
   $(prefix+'Bar').style.width=(pct===null?0:pct)+'%';
   $(prefix+'Bar').className='coverage-fill'+(mature?' good':'');
   const fullWindowText=stats?.windowExpected&&stats.windowCovered!==null?
-   stats.windowCovered+'/'+stats.windowExpected+' observed trade-minutes in full '+label+' window · '+stats.unverified+' minutes not yet verified':
+   stats.windowCovered+'/'+stats.windowExpected+' feed-observed minutes in full '+label+' window · '+stats.unverified+' minutes not yet verified':
    'Full-window coverage denominator not reported';
   const trackingText=stats?.trackedExpected?
    'tracking segment '+(stats.windowCovered??'--')+'/'+stats.trackedExpected+' minutes ('+(stats.trackedPct===null?'--':stats.trackedPct.toFixed(1)+'%')+')':
@@ -348,7 +348,7 @@ async function refreshBackendFlow(){
   const trackingText=stats.trackedExpected?
    'tracking segment '+(stats.windowCovered??'--')+'/'+stats.trackedExpected+' minutes ('+(stats.trackedPct===null?'--':stats.trackedPct.toFixed(1)+'%')+')':
    'tracking-segment denominator not reported';
-  return (x?.windowMature===true?'OBSERVED COVERAGE THRESHOLD MET':'COVERAGE INCOMPLETE')+' · '+fullWindowText+' · '+trackingText+' · '+active+'/'+expected+' active trade minutes · '+trades.toLocaleString()+' trades · updated '+metricAge+'s ago; observed minutes do not prove gap-free delivery within every second';
+  return (x?.windowMature===true?'OBSERVED COVERAGE THRESHOLD MET':'COVERAGE INCOMPLETE')+' · '+fullWindowText+' · '+trackingText+' · '+active+'/'+expected+' minutes containing trade data (activity buckets) · '+trades.toLocaleString()+' trades · updated '+metricAge+'s ago; observed minutes do not prove gap-free delivery within every second';
  };
  const apply=(id,x)=>{if(!x||!Number.isFinite(Number(x.netUsd))){$(id).textContent='--';$(id+'n').textContent='CVD window unavailable';return;}setMetric(id,Number(x.netUsd),'Bybit server CVD · '+describeWindow(x));};
  apply('spot1',s['1h']);apply('spot4',s['4h']);apply('spot1d',s['24h']);apply('fut1',f['1h']);apply('fut4',f['4h']);apply('fut1d',f['24h']);
@@ -362,7 +362,7 @@ async function refreshBackendFlow(){
  const trackedAt=availableCoverage.map(x=>Date.parse(x.coverageTrackingStartedAt||'')).filter(Number.isFinite);
  $('cvdCoverageOverall').textContent=matureCount===6?'ALL WINDOWS READY':availableCoverage.length===6?'TRACKING ACTIVE':'PARTIAL DATA';
  $('cvdCoverageOverall').className='coverage-state'+(matureCount===6?' good':'');
- $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule · card percentages show observed minutes against the complete window; older untracked minutes remain unverified'+(trackedAt.length?' · tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
+ $('cvdCoverageSummary').textContent=availableCoverage.length+'/6 feed windows reported · '+matureCount+'/6 meet the 99.5% + full-window rule · card percentages show feed-observed minutes against the complete window; activity-bucket counts are separate and may differ when collection began before coverage tracking'+(trackedAt.length?' · tracking began '+new Date(Math.min(...trackedAt)).toLocaleString():'');
  const make24hCoverageLabel=x=>{
   if(!x)return '1D rolling (24H) · coverage unavailable';
   const stats=getCoverageStats(x),status=x.windowMature===true?'THRESHOLD MET':'INCOMPLETE';
