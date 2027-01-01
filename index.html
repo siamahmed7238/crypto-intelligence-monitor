@@ -810,9 +810,11 @@ async function loadMultiCoin(forceRefresh=false){
   const universeNote=universe.universeFallback
    ?' · restricted to last-verified 30-symbol universe ('+Math.max(0,Math.floor(Number(universe.universeAgeSec||0)/60))+'m old); current Bybit tickers refreshed'+(universe.universeWarning?' · '+universe.universeWarning:'')
    :' · live Bybit instrument catalog';
+  const auxiliaryProviders=[...new Set(batches.flatMap(x=>Array.isArray(x.auxiliaryProviders)?x.auxiliaryProviders:[]))];
+  const auxiliaryNote=auxiliaryProviders.length?' · OI / Account Ratio providers: '+auxiliaryProviders.join(', '):' · OI / Account Ratio provider: Bybit (no fallback used)';
   $('multiCoinStatus').textContent='Bybit V5 · '+multiCoinRows.length+'/'+universeCount+' contracts · '+errors+
    ' source errors · '+(batches.every(x=>x.cacheHit)?'cached':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+
-   (errors?' · '+errorPreview.slice(0,220):' · all per-coin sources returned')+universeNote+' · account ratio is not taker flow';
+   (errors?' · '+errorPreview.slice(0,220):' · all per-coin sources returned')+universeNote+auxiliaryNote+' · account ratio is not taker flow';
  }catch(error){$('multiCoinStatus').textContent='Bybit scanner unavailable: '+error.message;
   if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="13" class="small">Scanner could not load Bybit V5 data. Press Scan Now to retry.</td></tr>';
  }finally{multiScanBusy=false;btn.disabled=false;btn.textContent='Scan Now';}
@@ -1205,7 +1207,8 @@ async function loadPositioning(){
   $('takerRatio30').textContent='Unavailable';$('takerBuy30').textContent='--';$('takerSell30').textContent='--';
   $('takerRatioNote').textContent=flowResult.error||flowResult.data?.error||'Insufficient Bybit Futures trade data for rolling 30m';
  }
- $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · account ratio: Bybit V5 account sample'+
+ $('positioningUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · '+sym+' · account ratio: '+
+  String(ratio?.source||ratio?.population||'Bybit / OKX account-ratio source unavailable')+
   (supportsFlow?' · taker flow: Bybit server publicTrade':' · taker flow unavailable for this symbol');
 }
 
@@ -1361,9 +1364,10 @@ async function load(){
    const reason=workerOiChanges[key]?.reason||oiApiError;
    $(id+'n').textContent=('Unavailable · '+String(reason)).slice(0,220);
   };
-  setOiMetric('oi1','1h',o1,'Bybit V5 historical OI · 1H');
-  setOiMetric('oi4','4h',o4,'Bybit V5 historical OI · 4H');
-  setOiMetric('oi1d','24h',o1d,'Bybit V5 historical OI · rolling 24H');
+  const oiSource=String(workerOiAsset?.source||workerOiAsset?.provider||'Bybit / OKX historical OI');
+  setOiMetric('oi1','1h',o1,oiSource+' · 1H');
+  setOiMetric('oi4','4h',o4,oiSource+' · 4H');
+  setOiMetric('oi1d','24h',o1d,oiSource+' · rolling 24H');
   $('funding').textContent=pct(fund);color($('funding'),fund);
   const validRows=(r,min,maxAgeMs)=>{
    const rows=r?.data?.ok===true?r.data.data:null;
