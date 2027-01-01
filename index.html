@@ -767,8 +767,11 @@ function renderMultiCoin(){
    '<div class="mobile-card-score '+scoreClass+'"><strong>'+(score===null?'--':score)+'</strong><span>Score</span></div></div>'+
    '<div class="mobile-card-price"><div><div class="label">Last price</div><strong>'+priceText(x.price)+'</strong></div><div class="mobile-card-change '+trendTone(x.change24)+'">'+pctCell(x.change24)+' <span class="label">24H</span></div></div>'+
    '<div class="mobile-card-score-line"><div class="mobile-card-rank-caption">INTELLIGENCE RANK</div><div class="mobile-card-score-track"><span style="width:'+width+'%;background:'+(scoreClass==='green'?'#38c995':scoreClass==='red'?'#ef6678':'#e5bd62')+'"></span></div></div>'+
-   '<div class="mobile-card-metrics"><div class="mobile-card-metric"><span>1H Change</span><b class="'+trendTone(x.change1h)+'">'+pctCell(x.change1h)+'</b></div>'+
-   '<div class="mobile-card-metric"><span>4H Change</span><b class="'+trendTone(x.change4h)+'">'+pctCell(x.change4h)+'</b></div><div class="mobile-card-metric"><span>OI 1H</span><b class="'+trendTone(x.oi1h)+'">'+pctCell(x.oi1h)+'</b></div>'+
+   '<div class="mobile-card-metrics"><div class="mobile-card-metric"><span>24H Quote Vol</span><b>'+(Number.isFinite(x.quoteVolume)?fmt(x.quoteVolume):'--')+'</b></div>'+
+   '<div class="mobile-card-metric"><span>1H Change</span><b class="'+trendTone(x.change1h)+'">'+pctCell(x.change1h)+'</b></div>'+
+   '<div class="mobile-card-metric"><span>4H Change</span><b class="'+trendTone(x.change4h)+'">'+pctCell(x.change4h)+'</b></div>'+
+   '<div class="mobile-card-metric"><span>OI 1H</span><b class="'+trendTone(x.oi1h)+'">'+pctCell(x.oi1h)+'</b></div>'+
+   '<div class="mobile-card-metric"><span>OI 4H</span><b class="'+trendTone(x.oi4h)+'">'+pctCell(x.oi4h)+'</b></div>'+
    '<div class="mobile-card-metric"><span>Volume Spike</span><b>'+(Number.isFinite(x.volumeSpike)?ratioCell(x.volumeSpike):'--')+'</b></div>'+
    '<div class="mobile-card-metric"><span>Funding</span><b class="'+trendTone(x.fundingPct)+'">'+pctCell(x.fundingPct)+'</b></div>'+
    '<div class="mobile-card-metric"><span>Account L/S</span><b>'+(Number.isFinite(x.accountLsRatio)?ratioCell(x.accountLsRatio):'--')+'</b></div></div>'+
@@ -792,7 +795,7 @@ async function loadMultiCoin(forceRefresh=false){
    let result=await settled(url);
    if(!result.ok||result.data?.ok!==true){
     await new Promise(resolve=>setTimeout(resolve,700));
-    result=await settled(CRYPTO_WORKER_API+'/scanner?batch='+batchIndex);
+    result=await settled(url);
    }
    return {batchIndex,result};
   };
@@ -806,6 +809,19 @@ async function loadMultiCoin(forceRefresh=false){
   const batches=batchRequests.map(x=>x.result.data).sort((a,b)=>a.batchIndex-b.batchIndex);
   const signatures=new Set(batches.map(x=>x.universeSignature));
   if(signatures.size!==1)throw Error('Bybit top-30 ranking changed during this scan. Press Scan Now once to retry a consistent snapshot.');
+  const rankedSnapshots=new Set(batches.map(x=>x.universeRankedAt));
+  const verifiedSnapshots=new Set(batches.map(x=>x.universeVerifiedAt));
+  if(rankedSnapshots.size!==1||!Number.isFinite(Date.parse(batches[0].universeRankedAt||'')))
+   throw Error('Scanner batches do not share one valid ranking timestamp; mixed snapshots rejected.');
+  if(verifiedSnapshots.size!==1||!Number.isFinite(Date.parse(batches[0].universeVerifiedAt||'')))
+   throw Error('Scanner batches do not share one valid instrument-universe verification timestamp.');
+  if(batches.some((x,i)=>Number(x.batchIndex)!==i||Number(x.batchCount)!==batches.length||Number(x.batchSize)!==10))
+   throw Error('Scanner batch metadata is inconsistent; partial or mixed batches rejected.');
+  const batchTimes=batches.map(x=>Date.parse(x.collectedAt||''));
+  if(batchTimes.some(x=>!Number.isFinite(x))||Math.max(...batchTimes)-Math.min(...batchTimes)>120000)
+   throw Error('Scanner batch data timestamps differ by more than 120 seconds; mixed or stale data rejected. Press Scan Now again.');
+  if(forceRefresh&&batches.some(x=>x.cacheHit===true))
+   throw Error('Forced refresh returned a cached batch; no mixed-age result was rendered. Press Scan Now again.');
   const universeSymbols=Array.isArray(batches[0].universeSymbols)?batches[0].universeSymbols:[];
   const universeCount=Number(batches[0].universeCount);
   if(!universeSymbols.length||universeSymbols.length!==universeCount||new Set(universeSymbols).size!==universeCount||
@@ -832,7 +848,7 @@ async function loadMultiCoin(forceRefresh=false){
   const auxiliaryProviders=[...new Set(batches.flatMap(x=>Array.isArray(x.auxiliaryProviders)?x.auxiliaryProviders:[]))];
   const auxiliaryNote=auxiliaryProviders.length?' · OI / Account Ratio providers: '+auxiliaryProviders.join(', '):' · OI / Account Ratio provider: Bybit (no fallback used)';
   $('multiCoinStatus').textContent='Bybit V5 · '+multiCoinRows.length+'/'+universeCount+' contracts · '+errors+
-   ' source errors · '+(batches.every(x=>x.cacheHit)?'cached':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+
+   ' source errors · '+(batches.every(x=>x.cacheHit)?'cached':batches.some(x=>x.cacheHit)?'mixed cache':'fresh')+' · '+new Date(multiLastScan).toLocaleTimeString()+
    (errors?' · '+errorPreview.slice(0,220):' · all per-coin sources returned')+universeNote+auxiliaryNote+' · account ratio is not taker flow';
  }catch(error){$('multiCoinStatus').textContent='Bybit scanner unavailable: '+error.message;
   if(!multiCoinRows.length)$('multiCoinRows').innerHTML='<tr><td colspan="13" class="small">Scanner could not load Bybit V5 data. Press Scan Now to retry.</td></tr>';
