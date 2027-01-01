@@ -431,12 +431,17 @@ function durationText(seconds){
 function renderStreamTelemetry(stream,stateId,noteId){
  const el=$(stateId),note=$(noteId);if(!el||!note)return;
  const health=stream?.health||(!stream?.connected?'disconnected':'unknown');
- el.textContent=health.toUpperCase();el.className='value '+(health==='healthy'?'green':health==='disconnected'?'red':'yellow');
+ const hardFailure=['disconnected','subscription_ack_timeout','heartbeat_missing','heartbeat_stale'].includes(health);
+ el.textContent=health.toUpperCase();el.className='value '+(health==='healthy'?'green':hardFailure?'red':'yellow');
  const evidence=stream?.connectionEvidence||'No heartbeat evidence',uptime=Number(stream?.totalUptimeSec||stream?.uptimeSec||0);
  const symbolGaps=Object.entries(stream?.symbols||{}).map(([symbol,x])=>symbol+' '+Number(x.gapCount||0)+' gaps').join(' · ');
- note.textContent=evidence+' · current session '+durationText(stream?.uptimeSec)+' · cumulative observed uptime '+durationText(uptime)+
-  ' · last message '+durationText(stream?.lastMessageAgeSec)+' ago · trade activity '+String(stream?.tradeActivity||'not separately classified')+
-  ' · last trade '+durationText(stream?.lastTradeAgeSec)+' ago · reconnects '+Number(stream?.reconnectCount||0)+
+ note.textContent=evidence+' · subscribe ACK '+(stream?.subscriptionReady?'yes':'unverified')+
+  ' · last pong '+durationText(stream?.lastPongAgeSec)+' ago · current session '+durationText(stream?.uptimeSec)+
+  ' · cumulative observed uptime '+durationText(uptime)+' · last message '+durationText(stream?.lastMessageAgeSec)+' ago'+
+  ' · trade activity '+String(stream?.tradeActivity||'not separately classified')+' · last trade '+durationText(stream?.lastTradeAgeSec)+' ago'+
+  ' · reconnects '+Number(stream?.reconnectCount||0)+
+  (Number(stream?.nextRetryInSec)>0?' · next retry in '+durationText(stream.nextRetryInSec):'')+
+  (stream?.connectError?' · connect error '+stream.connectError:'')+
   (stream?.lastClose?' · last close '+stream.lastClose:'')+(symbolGaps?' · '+symbolGaps:'');
 }
 async function refreshCollectorStatus(){
@@ -470,9 +475,10 @@ async function refreshCollectorStatus(){
   const recovered=Number(x?.lastBackfillRecoveredTrades)||0;
   return label+' '+status+(recovered?' ('+recovered+' recovered)':'');
  }).join(' · ');
- $('collectorTelemetryNote').textContent='Recovery state: '+String(d.recoveryState||'unknown')+' · newest message '+durationText(d.lastMessageAgeSec)+
-  ' ago · REST reconnect recovery: '+backfillSummary+' · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
- $('collectorStatus').textContent='Bybit server collector · Spot '+(spot.health||'unknown')+' · Linear '+(linear.health||'unknown')+
+ $('collectorTelemetryNote').textContent='Connection: '+String(d.connectionState||'unknown')+' · data recovery: '+String(d.dataRecoveryState||'unknown')+
+  ' · overall recovery: '+String(d.recoveryState||'unknown')+' · newest message '+durationText(d.lastMessageAgeSec)+
+  ' ago · latest REST backfill: '+backfillSummary+' · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
+ $('collectorStatus').textContent='Bybit server collector · connection '+String(d.connectionState||'unknown')+' · overall '+String(d.recoveryState||'unknown')+' · Spot '+(spot.health||'unknown')+' · Linear '+(linear.health||'unknown')+
   (d.checkedAt?' · checked '+new Date(d.checkedAt).toLocaleTimeString():'')+(spot.lastClose?' · Spot last close '+spot.lastClose:'')+(linear.lastClose?' · Linear last close '+linear.lastClose:'');
 }
 async function startBackendCollector(){
@@ -690,7 +696,8 @@ function renderTechnical(id,text,note,trend){
 }
 function priceText(n){
  if(!Number.isFinite(n))return "--";
- return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const a=Math.abs(n),digits=a>=1?2:a>=0.01?4:a>=0.0001?6:a>=0.000001?8:10;
+ return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:digits});
 }
 let multiScanBusy=false,multiCoinRows=[],multiLastScan=0;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
