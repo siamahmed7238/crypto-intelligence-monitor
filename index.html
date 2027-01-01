@@ -171,7 +171,7 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
   <div class="coverage-card"><div class="coverage-head"><span>Futures · 4H</span><span class="coverage-state" id="covFut4State">WAITING</span></div><div class="coverage-big" id="covFut4Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covFut4Bar"></div></div><div class="coverage-detail" id="covFut4Detail">Waiting for coverage data…</div></div>
   <div class="coverage-card"><div class="coverage-head"><span>Futures · 24H</span><span class="coverage-state" id="covFut24State">WAITING</span></div><div class="coverage-big" id="covFut24Pct">--</div><div class="coverage-track"><div class="coverage-fill" id="covFut24Bar"></div></div><div class="coverage-detail" id="covFut24Detail">Waiting for coverage data…</div></div>
  </div>
- <div class="note" style="margin-top:10px">Coverage is measured separately for BTCUSDT or ETHUSDT and each Spot/Futures feed. A minute counts when at least one valid trade message or bounded REST replay is recorded. “Threshold met” requires a complete rolling window plus at least 99.5% observed minute coverage. It does not guarantee gap-free delivery within every second. Tracking start time is shown in each card.</div>
+ <div class="note" style="margin-top:10px">Coverage is measured separately for BTCUSDT or ETHUSDT and each Spot/Futures feed. A minute counts only when a validated trade is present in the persisted per-symbol CVD minute buckets; minutes with no verified trade record are not assumed to be covered. REST recovery contributes only minutes represented by recovered trades. “Threshold met” requires a complete rolling window plus at least 99.5% observed minute coverage. This minute-level activity measure does not prove continuous delivery within every second or zero latency. Tracking start time is shown in each card.</div>
 </section>
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
@@ -266,10 +266,16 @@ const coreSourceHealth=Object.fromEntries(CORE_HEALTH_KEYS.map(key=>[key,null]))
 function setCoreSourceHealth(key,ok){if(Object.prototype.hasOwnProperty.call(coreSourceHealth,key)){coreSourceHealth[key]={ok:!!ok,checkedAt:Date.now()};renderCoreDataQuality();}}
 function renderCoreDataQuality(){
  const el=$('dataQuality'),note=$('dataQualityNote');if(!el||!note)return;
- const now=Date.now(),fresh=CORE_HEALTH_KEYS.map(key=>coreSourceHealth[key]).filter(x=>x&&now-x.checkedAt<=20*60*1000);
- const healthy=fresh.filter(x=>x.ok).length,failed=fresh.filter(x=>!x.ok).length,pending=10-fresh.length;
+ const now=Date.now(),freshKeys=CORE_HEALTH_KEYS.filter(key=>coreSourceHealth[key]&&now-coreSourceHealth[key].checkedAt<=20*60*1000);
+ const healthy=freshKeys.filter(key=>coreSourceHealth[key].ok).length,failedKeys=freshKeys.filter(key=>!coreSourceHealth[key].ok);
+ const pendingKeys=CORE_HEALTH_KEYS.filter(key=>!freshKeys.includes(key));
+ const labels={spot_1m:'Spot 1m candles',futures_1m:'Linear Futures 1m candles',spot_1d:'Spot 1D candles',futures_1d:'Linear Futures 1D candles',oi_1h:'Historical OI 1H',oi_4h:'Historical OI 4H',oi_24h:'Historical OI 24H',ticker_funding:'Ticker / funding',book_spot:'Spot order book',book_linear:'Linear Futures order book'};
+ const failed=failedKeys.length,pending=pendingKeys.length;
  el.textContent=pending===0?Math.round(healthy/10*100)+'/100':'--';color(el,pending===0?healthy/10*100:0);
- note.textContent=healthy+'/10 primary feeds healthy · '+failed+' failed · '+pending+' pending/stale (20m freshness)';
+ const details=[];
+ if(failedKeys.length)details.push('Failed: '+failedKeys.map(key=>labels[key]||key).join(', '));
+ if(pendingKeys.length)details.push('Pending/stale: '+pendingKeys.map(key=>labels[key]||key).join(', '));
+ note.textContent=healthy+'/10 primary feeds healthy · '+failed+' failed · '+pending+' pending/stale (20m freshness)'+(details.length?' · '+details.join(' · '):'');
  const overviewQuality=$('overviewSourceQuality');if(overviewQuality)overviewQuality.textContent=el.textContent==='--'?'Feed checks pending':el.textContent+' · '+healthy+'/10 healthy';
 }
 let backendCollectorStarted=false;
