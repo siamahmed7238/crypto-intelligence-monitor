@@ -475,9 +475,21 @@ async function refreshCollectorStatus(){
   const recovered=Number(x?.lastBackfillRecoveredTrades)||0;
   return label+' '+status+(recovered?' ('+recovered+' recovered)':'');
  }).join(' · ');
- $('collectorTelemetryNote').textContent='Connection: '+String(d.connectionState||'unknown')+' · data recovery: '+String(d.dataRecoveryState||'unknown')+
-  ' · overall recovery: '+String(d.recoveryState||'unknown')+' · newest message '+durationText(d.lastMessageAgeSec)+
-  ' ago · latest REST backfill: '+backfillSummary+' · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
+ const historicalCoverageEntries=[
+  ['Spot BTC',d.historicalCoverage?.spot?.BTCUSDT?.['24h']],
+  ['Spot ETH',d.historicalCoverage?.spot?.ETHUSDT?.['24h']],
+  ['Linear BTC',d.historicalCoverage?.futures?.BTCUSDT?.['24h']],
+  ['Linear ETH',d.historicalCoverage?.futures?.ETHUSDT?.['24h']]
+ ];
+ const historicalCoverageSummary=historicalCoverageEntries.map(([label,x])=>
+  x?label+' '+Number(x.coveragePct||0).toFixed(1)+'% ('+Number(x.coveredMinutes||0)+'/'+Number(x.expectedMinutes||0)+')':label+' unavailable'
+ ).join(' · ');
+ $('collectorTelemetryNote').textContent='Connection: '+String(d.connectionState||'unknown')+
+  ' · latest backfill: '+String(d.dataRecoveryState||'unknown')+
+  ' · 24h CVD history: '+String(d.historicalCoverageState||'unavailable')+
+  ' · overall: '+String(d.recoveryState||'unknown')+' · newest message '+durationText(d.lastMessageAgeSec)+
+  ' ago · latest REST backfill: '+backfillSummary+' · coverage: '+historicalCoverageSummary+
+  ' · gap = >90s between sequential exchange trade timestamps for the same symbol/stream · '+(d.telemetryBasis||'persistent telemetry');
  $('collectorStatus').textContent='Bybit server collector · connection '+String(d.connectionState||'unknown')+' · overall '+String(d.recoveryState||'unknown')+' · Spot '+(spot.health||'unknown')+' · Linear '+(linear.health||'unknown')+
   (d.checkedAt?' · checked '+new Date(d.checkedAt).toLocaleTimeString():'')+(spot.lastClose?' · Spot last close '+spot.lastClose:'')+(linear.lastClose?' · Linear last close '+linear.lastClose:'');
 }
